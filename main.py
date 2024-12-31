@@ -235,6 +235,10 @@ async def display_answer(update, context, result):
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
+    if result['video_url']:
+        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
+    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
+
     buttons = [
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
