@@ -227,18 +227,21 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
+    # بناء الرد الأساسي
     reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
     if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
+    if result['video_url']:
+        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
+
+    # إرسال الرد النهائي
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
+    # إرسال الصورة إذا وجدت
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
-    if result['video_url']:
-        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
-    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
-
+    # عرض أزرار التفاعل
     buttons = [
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
