@@ -230,17 +230,20 @@ async def display_answer(update, context, result):
     reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
     if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
+
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
-    buttons = [
-        [
-            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
-            InlineKeyboardButton("انتهى", callback_data='end')
-        ]
-    ]
+    # إنشاء الأزرار
+    buttons = []
+    if result.get('video_url'):  # إذا كان هناك رابط فيديو
+        buttons.append([InlineKeyboardButton("مشاهدة الفيديو", url=result['video_url'])])
+    buttons.append([
+        InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
+        InlineKeyboardButton("انتهى", callback_data='end')
+    ])
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
