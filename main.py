@@ -48,14 +48,14 @@ def search_all_categories_from_firebase(question):
     normalized_question = normalize_text(question)
 
     if isinstance(all_categories_data, dict):
+        # الخطوة 1: البحث في "question" فقط
         for category, category_data in all_categories_data.items():
             if isinstance(category_data, dict):
                 for key, value in category_data.items():
-                    if isinstance(value, dict) and 'question' in value and 'answer' in value:
+                    if isinstance(value, dict) and 'question' in value:
                         normalized_db_question = normalize_text(value['question'])
-                        normalized_db_answer = normalize_text(value['answer'])
 
-                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
+                        if normalized_question in normalized_db_question:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -63,6 +63,24 @@ def search_all_categories_from_firebase(question):
                                 'source_link': value.get('source_link', None),
                                 'video_url': value.get('video_url', None)
                             })
+
+        # إذا لم يتم العثور على نتائج، البحث في "answer"
+        if not results:
+            for category, category_data in all_categories_data.items():
+                if isinstance(category_data, dict):
+                    for key, value in category_data.items():
+                        if isinstance(value, dict) and 'answer' in value:
+                            normalized_db_answer = normalize_text(value['answer'])
+
+                            if normalized_question in normalized_db_answer:
+                                results.append({
+                                    'answer': value['answer'],
+                                    'category': category_mapping.get(category, 'غير محدد'),
+                                    'image_url': value.get('image_url', None),
+                                    'source_link': value.get('source_link', None),
+                                    'video_url': value.get('video_url', None)
+                                })
+
     return results
 
 # تسجيل المستخدم في Firebase
