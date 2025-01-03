@@ -31,6 +31,15 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
+# تخزين البيانات في الذاكرة لتحسين الأداء
+cached_data = {}
+
+def get_cached_data(key, ref_path):
+    if key not in cached_data:
+        ref = db.reference(ref_path)
+        cached_data[key] = ref.get() or {}
+    return cached_data[key]
+
 # تطبيع النصوص
 def normalize_text(text):
     text = re.sub(r'[^\w\s]', '', text)
@@ -42,7 +51,7 @@ def normalize_text(text):
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
-    all_categories_data = ref.get()  # جلب جميع الأقسام
+    all_categories_data = get_cached_data('questions', 'questions')  # جلب جميع الأقسام
     results = []
 
     normalized_question = normalize_text(question)
@@ -65,22 +74,13 @@ def search_all_categories_from_firebase(question):
                             })
     return results
 
-# تسجيل الأسئلة التي فشل البحث عنها
-def log_failed_question(question):
-    ref = db.reference('failed_questions')
-    failed_question_data = {
-        'question': question,
-        'timestamp': firebase_admin.db.ServerValue.TIMESTAMP
-    }
-    ref.push(failed_question_data)  # حفظ السؤال الفاشل في Firebase
-
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
     user_id = update.message.from_user.id
     user_name = update.message.from_user.username or "unknown"
 
     ref = db.reference('bot_users')
-    users = ref.get() or {}
+    users = get_cached_data('bot_users', 'bot_users')
 
     if str(user_id) not in users:
         ref.child(str(user_id)).set({
@@ -91,20 +91,20 @@ async def log_user(update: Update):
 # حساب عدد المستخدمين
 def get_user_count():
     ref = db.reference('bot_users')
-    users = ref.get() or {}
+    users = get_cached_data('bot_users', 'bot_users')
     return len(users)
 
 # جلب قائمة التحيات من Firebase
 def get_greetings():
     ref = db.reference('greetings')
-    return ref.get() or []
+    return get_cached_data('greetings', 'greetings')
 
 # جلب الأسئلة المتكررة والردود من Firebase
 def get_faqs():
     ref = db.reference('faq')
-    return ref.get() or {}
+    return get_cached_data('faq', 'faq')
 
-# البحث عن إجابات في Firebase
+# البحث في Firebase
 def get_answers_from_firebase(question, category):
     ref = db.reference('questions')
     category_data = ref.child(category).get()  # البحث في القسم المحدد
@@ -126,11 +126,6 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-    
-    # إذا لم تكن هناك نتائج، تسجيل السؤال الفاشل
-    if not results:
-        log_failed_question(question)
-    
     return results
 
 # البحث في Google
@@ -288,7 +283,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
-
 
 # تشغيل البوت
 def main():
