@@ -48,15 +48,14 @@ def search_all_categories_from_firebase(question):
     normalized_question = normalize_text(question)
 
     if isinstance(all_categories_data, dict):
-        # البحث في "question" أولاً
         for category, category_data in all_categories_data.items():
             if isinstance(category_data, dict):
                 for key, value in category_data.items():
-                    if isinstance(value, dict) and 'question' in value:
+                    if isinstance(value, dict) and 'question' in value and 'answer' in value:
                         normalized_db_question = normalize_text(value['question'])
+                        normalized_db_answer = normalize_text(value['answer'])
 
-                        # البحث عن تطابق جزئي في "question"
-                        if normalized_question in normalized_db_question:
+                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -64,26 +63,16 @@ def search_all_categories_from_firebase(question):
                                 'source_link': value.get('source_link', None),
                                 'video_url': value.get('video_url', None)
                             })
-
-        # إذا لم يتم العثور على نتائج في question، البحث في "answer"
-        if not results:
-            for category, category_data in all_categories_data.items():
-                if isinstance(category_data, dict):
-                    for key, value in category_data.items():
-                        if isinstance(value, dict) and 'answer' in value:
-                            normalized_db_answer = normalize_text(value['answer'])
-
-                            # البحث عن تطابق جزئي في "answer"
-                            if normalized_question in normalized_db_answer:
-                                results.append({
-                                    'answer': value['answer'],
-                                    'category': category_mapping.get(category, 'غير محدد'),
-                                    'image_url': value.get('image_url', None),
-                                    'source_link': value.get('source_link', None),
-                                    'video_url': value.get('video_url', None)
-                                })
-
     return results
+
+# تسجيل الأسئلة التي فشل البحث عنها
+def log_failed_question(question):
+    ref = db.reference('failed_questions')
+    failed_question_data = {
+        'question': question,
+        'timestamp': firebase_admin.db.ServerValue.TIMESTAMP
+    }
+    ref.push(failed_question_data)  # حفظ السؤال الفاشل في Firebase
 
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
@@ -115,7 +104,7 @@ def get_faqs():
     ref = db.reference('faq')
     return ref.get() or {}
 
-# البحث في Firebase
+# البحث عن إجابات في Firebase
 def get_answers_from_firebase(question, category):
     ref = db.reference('questions')
     category_data = ref.child(category).get()  # البحث في القسم المحدد
@@ -137,6 +126,11 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
+    
+    # إذا لم تكن هناك نتائج، تسجيل السؤال الفاشل
+    if not results:
+        log_failed_question(question)
+    
     return results
 
 # البحث في Google
