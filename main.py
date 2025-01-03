@@ -31,15 +31,6 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
-# تخزين البيانات في الذاكرة لتحسين الأداء
-cached_data = {}
-
-def get_cached_data(key, ref_path):
-    if key not in cached_data:
-        ref = db.reference(ref_path)
-        cached_data[key] = ref.get() or {}
-    return cached_data[key]
-
 # تطبيع النصوص
 def normalize_text(text):
     text = re.sub(r'[^\w\s]', '', text)
@@ -51,7 +42,7 @@ def normalize_text(text):
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
-    all_categories_data = get_cached_data('questions', 'questions')  # جلب جميع الأقسام
+    all_categories_data = ref.get()  # جلب جميع الأقسام
     results = []
 
     normalized_question = normalize_text(question)
@@ -80,7 +71,7 @@ async def log_user(update: Update):
     user_name = update.message.from_user.username or "unknown"
 
     ref = db.reference('bot_users')
-    users = get_cached_data('bot_users', 'bot_users')
+    users = ref.get() or {}
 
     if str(user_id) not in users:
         ref.child(str(user_id)).set({
@@ -91,18 +82,18 @@ async def log_user(update: Update):
 # حساب عدد المستخدمين
 def get_user_count():
     ref = db.reference('bot_users')
-    users = get_cached_data('bot_users', 'bot_users')
+    users = ref.get() or {}
     return len(users)
 
 # جلب قائمة التحيات من Firebase
 def get_greetings():
     ref = db.reference('greetings')
-    return get_cached_data('greetings', 'greetings')
+    return ref.get() or []
 
 # جلب الأسئلة المتكررة والردود من Firebase
 def get_faqs():
     ref = db.reference('faq')
-    return get_cached_data('faq', 'faq')
+    return ref.get() or {}
 
 # البحث في Firebase
 def get_answers_from_firebase(question, category):
@@ -283,6 +274,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
+
 
 # تشغيل البوت
 def main():
