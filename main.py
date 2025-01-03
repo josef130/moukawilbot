@@ -55,6 +55,7 @@ def search_all_categories_from_firebase(question):
                     if isinstance(value, dict) and 'question' in value:
                         normalized_db_question = normalize_text(value['question'])
 
+                        # البحث في question أولاً
                         if normalized_question in normalized_db_question:
                             results.append({
                                 'answer': value['answer'],
@@ -64,7 +65,7 @@ def search_all_categories_from_firebase(question):
                                 'video_url': value.get('video_url', None)
                             })
 
-        # إذا لم يتم العثور على نتائج، البحث في "answer"
+        # إذا لم يتم العثور على نتائج في question، البحث في "answer"
         if not results:
             for category, category_data in all_categories_data.items():
                 if isinstance(category_data, dict):
@@ -72,6 +73,7 @@ def search_all_categories_from_firebase(question):
                         if isinstance(value, dict) and 'answer' in value:
                             normalized_db_answer = normalize_text(value['answer'])
 
+                            # البحث في answer إذا لم يتم العثور على نتائج في question
                             if normalized_question in normalized_db_answer:
                                 results.append({
                                     'answer': value['answer'],
