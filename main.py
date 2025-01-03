@@ -48,14 +48,14 @@ def search_all_categories_from_firebase(question):
     normalized_question = normalize_text(question)
 
     if isinstance(all_categories_data, dict):
-        # الخطوة 1: البحث في "question" فقط
+        # البحث في "question" أولاً
         for category, category_data in all_categories_data.items():
             if isinstance(category_data, dict):
                 for key, value in category_data.items():
                     if isinstance(value, dict) and 'question' in value:
                         normalized_db_question = normalize_text(value['question'])
 
-                        # البحث في question أولاً
+                        # البحث عن تطابق جزئي في "question"
                         if normalized_question in normalized_db_question:
                             results.append({
                                 'answer': value['answer'],
@@ -73,7 +73,7 @@ def search_all_categories_from_firebase(question):
                         if isinstance(value, dict) and 'answer' in value:
                             normalized_db_answer = normalize_text(value['answer'])
 
-                            # البحث في answer إذا لم يتم العثور على نتائج في question
+                            # البحث عن تطابق جزئي في "answer"
                             if normalized_question in normalized_db_answer:
                                 results.append({
                                     'answer': value['answer'],
