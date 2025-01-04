@@ -4,7 +4,6 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
-import asyncio
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -31,7 +30,6 @@ category_mapping = {
     'category10': 'من نحن',
     'category11': 'اتصل بنا'
 }
-
 
 # تطبيع النصوص
 def normalize_text(text):
@@ -136,15 +134,6 @@ def google_search(query):
     else:
         return "حدث خطأ أثناء الاتصال بـ Google.", ""
 
-# إرسال النص تدريجيًا
-async def type_like_chatgpt(chat, text, delay=0.05):
-    """إرسال النص تدريجيًا إلى مستخدم Telegram."""
-    typed_text = ""
-    for char in text:
-        typed_text += char
-        await chat.edit_text(typed_text)
-        await asyncio.sleep(delay)
-
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
@@ -190,7 +179,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query.data in category_mapping:
         selected_category = query.data
         question = context.user_data.get('current_question', "")
-
+        
         # إخفاء الرسالة الأصلية
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
@@ -242,15 +231,15 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # بناء النص للإجابة
+    # بناء الرد الأساسي
     reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
     if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # عرض النص تدريجيًا
-    await type_like_chatgpt(update.callback_query.message, reply, delay=0.1)
+    # إرسال الرد النهائي
+    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
     # إرسال الصورة إذا وجدت
     if result['image_url']:
@@ -289,6 +278,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
+
 
 # تشغيل البوت
 def main():
