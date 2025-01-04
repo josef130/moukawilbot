@@ -179,7 +179,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query.data in category_mapping:
         selected_category = query.data
         question = context.user_data.get('current_question', "")
-
+        
         # إخفاء الرسالة الأصلية
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
@@ -222,25 +222,29 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
+            await query.message.reply_text("سيتم اظهار اجابة أخرى...")
             await display_answer(update, context, results[result_index])
         else:
             await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
 
     elif query.data == 'end':  # إنهاء الإجابة
-        await query.message.delete()
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    query = update.callback_query
+    # بناء الرد الأساسي
     reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
     if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # تعديل النص الأصلي لعرض الإجابة
-    await query.edit_message_text(reply, parse_mode='HTML')
+    # إرسال الرد النهائي
+    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
+
+    # إرسال الصورة إذا وجدت
+    if result['image_url']:
+        await send_image(update.callback_query.message, result['image_url'])
 
     # عرض أزرار التفاعل
     buttons = [
@@ -250,7 +254,7 @@ async def display_answer(update, context, result):
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
-    await query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
 # إرسال الصور
 async def send_image(message, image_url):
