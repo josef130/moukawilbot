@@ -222,7 +222,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
-            await query.message.reply_text("سيتم اظهار اجابة أخرى...")
+
+            # إخفاء الرسالة السابقة قبل عرض الرسالة الجديدة
+            await query.edit_message_text("سيتم اظهار اجابة أخرى...")
+
             await display_answer(update, context, results[result_index])
         else:
             await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
