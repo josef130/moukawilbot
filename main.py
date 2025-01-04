@@ -179,7 +179,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query.data in category_mapping:
         selected_category = query.data
         question = context.user_data.get('current_question', "")
-        
+
         # إخفاء الرسالة الأصلية
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
@@ -224,10 +224,12 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data['result_index'] = result_index
             await display_answer(update, context, results[result_index])
         else:
-            await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
-
+            # إخفاء الرسالة الأصلية
+            await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")
+            
     elif query.data == 'end':  # إنهاء الإجابة
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+        # إخفاء الرسالة الأصلية
+        await query.edit_message_text("تم إنهاء الإجابة. شكرًا لك!")
 
 # عرض الإجابة
 async def display_answer(update, context, result):
