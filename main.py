@@ -177,40 +177,44 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.answer()
 
     if query.data in category_mapping:
-        if query.data == 'category11':  # اتصل بنا
-            await query.edit_message_text("🔗 رابط الاتصال: https://www.moukawil.info/contact\n📧 البريد الإلكتروني: moukawil.info@gmail.com")
-        elif query.data == 'category10':  # من نحن
-            await query.edit_message_text("🔗 رابط من نحن: https://www.moukawil.info/about-us")
-        else:
-            selected_category = query.data
-            question = context.user_data['current_question']
-            results = get_answers_from_firebase(question, selected_category)
-            context.user_data['results'] = results
-            context.user_data['result_index'] = 0
+        selected_category = query.data
+        question = context.user_data.get('current_question', "")
+        
+        # إخفاء الرسالة الأصلية
+        await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
-            if results:
-                await display_answer(update, context, results[0])
-            else:
-                answer, link = google_search(question)
-                await query.edit_message_text(f"من جوجل:\n{answer}\n{link}")
+        # البحث في القسم المحدد
+        results = get_answers_from_firebase(question, selected_category)
+        context.user_data['results'] = results
+        context.user_data['result_index'] = 0
+
+        if results:
+            # عرض الإجابة الأولى
+            await display_answer(update, context, results[0])
+        else:
+            # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
+            answer, link = google_search(question)
+            await query.message.reply_text(f"من جوجل:\n{answer}\n{link}")
 
     elif query.data == 'search_general':  # زر البحث العام
-        question = context.user_data['current_question']
+        question = context.user_data.get('current_question', "")
         all_results = []
 
-        # البحث في الأقسام الثمانية الأولى فقط
+        # البحث في جميع الأقسام
         for key in list(category_mapping.keys())[:8]:
             results = get_answers_from_firebase(question, key)
             all_results.extend(results)
 
-        # التحقق من النتائج
+        # إخفاء الرسالة الأصلية
+        await query.edit_message_text("جاري البحث بشكل عام...")
+
         if all_results:
             context.user_data['results'] = all_results
             context.user_data['result_index'] = 0
             await display_answer(update, context, all_results[0])
         else:
             answer, link = google_search(question)
-            await query.edit_message_text(f"من جوجل:\n{answer}\n{link}")
+            await query.message.reply_text(f"من جوجل:\n{answer}\n{link}")
 
     elif query.data == 'next_answer':  # عرض الإجابة التالية
         results = context.user_data.get('results', [])
@@ -220,10 +224,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data['result_index'] = result_index
             await display_answer(update, context, results[result_index])
         else:
-            await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")
+            await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
 
     elif query.data == 'end':  # إنهاء الإجابة
-        await query.edit_message_text("تم إنهاء الإجابة.")
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
 # عرض الإجابة
 async def display_answer(update, context, result):
