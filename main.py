@@ -73,9 +73,23 @@ def search_all_categories_from_firebase(question):
                                 'category': category_mapping.get(category, 'غير محدد'),
                                 'image_url': value.get('image_url', None),
                                 'source_link': value.get('source_link', None),
-                                'video_url': value.get('video_url', None)
+                                'video_url': value.get('video_url', None),
+                                'likes': value.get('likes', 0),
+                                'dislikes': value.get('dislikes', 0),
+                                'answer_id': key
                             })
     return results
+
+# تحديث التقييم في Firebase
+def update_rating(answer_id, rating_type):
+    ref = db.reference(f'questions/{answer_id}')
+    current_likes = ref.child('likes').get() or 0
+    current_dislikes = ref.child('dislikes').get() or 0
+
+    if rating_type == 'like':
+        ref.update({'likes': current_likes + 1})
+    elif rating_type == 'dislike':
+        ref.update({'dislikes': current_dislikes + 1})
 
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
@@ -123,7 +137,6 @@ def get_answers_from_firebase(question, category):
 
                 if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                     results.append({
-                        'question': value['question'],  # التأكد من إضافة السؤال هنا
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
@@ -183,6 +196,25 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
+
+
+    # التعامل مع التقييمات (👍👎)
+async def rating_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    # استخراج نوع التقييم (لايك أو ديسلايك) و ID الإجابة
+    action, answer_id = query.data.split('_')
+
+    # تحديث التقييم في Firebase
+    update_rating(answer_id, action)
+
+    # إعادة إرسال الرسالة مع التقييم المحدث
+    results = context.user_data.get('results', [])
+    result_index = context.user_data.get('result_index', 0)
+
+    if results and result_index < len(results):
+        await display_answer(update, context, results[result_index])
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -263,6 +295,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
+<<<<<<< HEAD
     answer_id = result.get('id', 'unknown')
     likes = result.get('likes', 0)
     dislikes = result.get('dislikes', 0)
@@ -277,6 +310,31 @@ async def display_answer(update, context, result):
         [
             InlineKeyboardButton("👍", callback_data=f'like_{answer_id}'),
             InlineKeyboardButton("👎", callback_data=f'dislike_{answer_id}')
+=======
+    # بناء الرد الأساسي
+    reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
+    if result['source_link']:
+        reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
+    if result['video_url']:
+        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
+
+    # إرسال الرد النهائي
+    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
+
+    # إرسال الصورة إذا وجدت
+    if result['image_url']:
+        await send_image(update.callback_query.message, result['image_url'])
+
+    # عرض أزرار التفاعل (👍👎)
+    buttons = [
+        [
+            InlineKeyboardButton(f"👍 {result['likes']}", callback_data=f"like_{result['answer_id']}"),
+            InlineKeyboardButton(f"👎 {result['dislikes']}", callback_data=f"dislike_{result['answer_id']}")
+        ],
+        [
+            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
+            InlineKeyboardButton("انتهى", callback_data='end')
+>>>>>>> 2066cdce98958e826c7487ef354998a6f1aa3f3b
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
@@ -315,6 +373,7 @@ def main():
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
+    application.add_handler(CallbackQueryHandler(rating_button, pattern='^like_.*|^dislike_.*'))
     application.run_polling()
 
 if __name__ == '__main__':
