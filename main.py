@@ -18,7 +18,7 @@ TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبد�
 
 # خريطة الأقسام
 category_mapping = {
-    'category1': 'الرئيسية',
+    'category1': 'الصفحة الرئيسية',
     'category2': 'المقاول الذاتي',
     'category3': 'التسجيل',
     'category4': 'الضرائب',
@@ -112,7 +112,6 @@ def get_answers_from_firebase(question, category):
 
                 if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                     results.append({
-                        'question': value['question'],  # التأكد من إضافة السؤال هنا
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
@@ -224,10 +223,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
-
-            # إخفاء الرسالة السابقة قبل عرض الرسالة الجديدة
-            await query.edit_message_text("سيتم اظهار اجابة أخرى...")
-
             await display_answer(update, context, results[result_index])
         else:
             await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
@@ -237,29 +232,34 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # جلب السؤال الأصلي من النتيجة
-    original_question = result.get('question', 'السؤال غير متوفر')
+    category = result.get('category', 'unknown')
+    question_id = result.get('id', 'unknown')
 
-    # بناء الرد الأساسي مع تضمين السؤال الأصلي
-    reply = (
-        f"السؤال الأصلي: {original_question}\n\n"
-        f"الإجابة:\n{result['answer']}\n"
-        f"القسم: {result['category']}"
-    )
+    # جلب القيم الحالية من Firebase
+    question_ref = db.reference(f"questions/{category}/{question_id}")
+    question_data = question_ref.get() or {}
+    likes_count = question_data.get("likes", 0)
+    dislikes_count = question_data.get("dislikes", 0)
+
+    # بناء الرد الأساسي
+    reply = f"الإجابة:\n{result['answer']}\nالقسم: {category}\n"
     if result['source_link']:
-        reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
+        reply += f"المصدر: <a href='{result['source_link']}'>رابط المصدر</a>\n"
     if result['video_url']:
-        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
+        reply += f"شاهد: <a href='{result['video_url']}'>رابط الفيديو</a>\n"
+
+    # عرض الإحصائيات
+    reply += f"👍 {likes_count} | 👎 {dislikes_count}"
 
     # إرسال الرد النهائي
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
-    # إرسال الصورة إذا وجدت
-    if result['image_url']:
-        await send_image(update.callback_query.message, result['image_url'])
-
     # عرض أزرار التفاعل
     buttons = [
+        [
+            InlineKeyboardButton("👍", callback_data=f"like:{category}:{question_id}"),
+            InlineKeyboardButton("👎", callback_data=f"dislike:{category}:{question_id}")
+        ],
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
             InlineKeyboardButton("انتهى", callback_data='end')
@@ -267,6 +267,48 @@ async def display_answer(update, context, result):
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
+# معالجة التقييمات
+async def handle_rating(update, context):
+    query = update.callback_query
+    await query.answer()
+
+    # تقسيم البيانات المستلمة
+    try:
+        action, category, question_id = query.data.split(":")
+    except ValueError:
+        await query.message.reply_text("حدث خطأ في البيانات المرسلة.")
+        return
+
+    # مرجع Firebase للمسار المحدد
+    question_ref = db.reference(f"questions/{category}/{question_id}")
+
+    # جلب القيم الحالية من Firebase
+    question_data = question_ref.get()
+    if not question_data:
+        await query.message.reply_text("لم يتم العثور على السؤال المحدد.")
+        return
+
+    # تحديث القيم بناءً على الإجراء (إعجاب أو عدم إعجاب)
+    if action == "like":
+        current_likes = question_data.get("likes", 0)
+        question_ref.update({"likes": current_likes + 1})
+    elif action == "dislike":
+        current_dislikes = question_data.get("dislikes", 0)
+        question_ref.update({"dislikes": current_dislikes + 1})
+
+    # جلب القيم الجديدة من Firebase بعد التحديث
+    updated_data = question_ref.get()
+    updated_likes = updated_data.get("likes", 0)
+    updated_dislikes = updated_data.get("dislikes", 0)
+
+    # تحديث الرسالة الأصلية
+    updated_message = re.sub(
+        r"👍 \d+ \| 👎 \d+",
+        f"👍 {updated_likes} | 👎 {updated_dislikes}",
+        query.message.text
+    )
+    await query.message.edit_text(updated_message, parse_mode='HTML')
 
 # إرسال الصور
 async def send_image(message, image_url):
@@ -292,6 +334,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
 
+
 # تشغيل البوت
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
@@ -300,6 +343,7 @@ def main():
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
+    application.add_handler(CallbackQueryHandler(handle_rating, pattern=r"^(like|dislike):"))
     application.run_polling()
 
 if __name__ == '__main__':
