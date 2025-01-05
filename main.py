@@ -31,6 +31,7 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
+
 # تطبيع النصوص
 def normalize_text(text):
     text = re.sub(r'[^\w\s]', '', text)
