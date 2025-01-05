@@ -18,7 +18,7 @@ TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبد�
 
 # خريطة الأقسام
 category_mapping = {
-    'category1': 'الصفحة الرئيسية',
+    'category1': 'الرئيسية',
     'category2': 'المقاول الذاتي',
     'category3': 'التسجيل',
     'category4': 'الضرائب',
@@ -282,7 +282,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
-
 
 # تشغيل البوت
 def main():
