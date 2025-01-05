@@ -39,8 +39,20 @@ def normalize_text(text):
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
     return text.strip()
 
-# البحث في Firebase وترتيب الإجابات حسب الشعبية
-def search_all_categories_with_ranking(question):
+# تحديث التقييم للإجابات
+def update_answer_rating(answer_id, is_positive):
+    ref = db.reference(f'ratings/{answer_id}')
+    current_rating = ref.get() or {"upvotes": 0, "downvotes": 0}
+
+    if is_positive:
+        current_rating["upvotes"] += 1
+    else:
+        current_rating["downvotes"] += 1
+
+    ref.set(current_rating)
+
+# البحث في جميع أقسام Firebase مع ترتيب حسب الشعبية
+def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
     all_categories_data = ref.get()  # جلب جميع الأقسام
     results = []
@@ -53,86 +65,83 @@ def search_all_categories_with_ranking(question):
                 for key, value in category_data.items():
                     if isinstance(value, dict) and 'question' in value and 'answer' in value:
                         normalized_db_question = normalize_text(value['question'])
+                        normalized_db_answer = normalize_text(value['answer'])
 
-                        if normalized_question in normalized_db_question:
+                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
+                            ratings_ref = db.reference(f'ratings/{key}')
+                            ratings = ratings_ref.get() or {"upvotes": 0, "downvotes": 0}
+                            popularity = ratings["upvotes"] - ratings["downvotes"]
+
                             results.append({
-                                'question': value['question'],
                                 'answer': value['answer'],
-                                'rating': value.get('rating', 0),
+                                'question': value['question'],
                                 'category': category_mapping.get(category, 'غير محدد'),
                                 'image_url': value.get('image_url', None),
                                 'source_link': value.get('source_link', None),
-                                'video_url': value.get('video_url', None)
+                                'video_url': value.get('video_url', None),
+                                'id': key,
+                                'popularity': popularity
                             })
-
-    # ترتيب النتائج حسب التقييم
-    results.sort(key=lambda x: x['rating'], reverse=True)
+    
+    results.sort(key=lambda x: x['popularity'], reverse=True)
     return results
-
-# تحديث التقييم للإجابة
-def update_answer_rating(answer_text, increment=1):
-    ref = db.reference('questions')
-    all_data = ref.get()
-
-    if isinstance(all_data, dict):
-        for category, category_data in all_data.items():
-            if isinstance(category_data, dict):
-                for key, value in category_data.items():
-                    if isinstance(value, dict) and value.get('answer') == answer_text:
-                        current_rating = value.get('rating', 0)
-                        ref.child(category).child(key).update({'rating': current_rating + increment})
-                        return
 
 # عرض الإجابة مع السياق
 async def display_answer_with_context(update, context, result):
-    context_text = f"السؤال:\n{result['question']}\n"
-    reply = f"{context_text}الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
+    reply = f"السؤال:
+{result['question']}
+\nالإجابة:
+{result['answer']}\nالقسم: {result['category']}"
     if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # إرسال الرد النهائي
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
     # عرض أزرار التفاعل
     buttons = [
         [
-            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
-            InlineKeyboardButton("👍", callback_data='upvote'),
-            InlineKeyboardButton("👎", callback_data='downvote'),
-            InlineKeyboardButton("انتهى", callback_data='end')
+            InlineKeyboardButton("👍", callback_data=f"upvote_{result['id']}"),
+            InlineKeyboardButton("👎", callback_data=f"downvote_{result['id']}")
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
-# التعامل مع التقييم
-async def handle_feedback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+# معالجة الأزرار الخاصة بالتقييم
+async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    results = context.user_data.get('results', [])
-    result_index = context.user_data.get('result_index', 0)
 
-    if results and result_index < len(results):
-        current_answer = results[result_index]['answer']
+    if query.data.startswith("upvote_"):
+        answer_id = query.data.split("_")[1]
+        update_answer_rating(answer_id, is_positive=True)
+        await query.message.reply_text("شكراً على تقييمك الإيجابي! 😊")
 
-        if query.data == 'upvote':
-            update_answer_rating(current_answer, increment=1)
-            await query.message.reply_text("شكراً لتقييمك! 👍")
-        elif query.data == 'downvote':
-            update_answer_rating(current_answer, increment=-1)
-            await query.message.reply_text("شكراً لملاحظاتك! 👎")
+    elif query.data.startswith("downvote_"):
+        answer_id = query.data.split("_")[1]
+        update_answer_rating(answer_id, is_positive=False)
+        await query.message.reply_text("شكراً على تقييمك! 🙏")
+
+# تعديل البحث لإظهار الإجابة مع السياق
+async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.message.text.strip()
+    results = search_all_categories_from_firebase(message)
+    
+    if results:
+        context.user_data['results'] = results
+        context.user_data['result_index'] = 0
+        await display_answer_with_context(update, context, results[0])
+    else:
+        await update.message.reply_text("لم أجد إجابة. يمكنك محاولة البحث باستخدام كلمات مختلفة.")
 
 # تشغيل البوت
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("help", help_command))
-    application.add_handler(CommandHandler("stats", stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
-    application.add_handler(CallbackQueryHandler(handle_feedback))
     application.run_polling()
 
 if __name__ == '__main__':
