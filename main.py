@@ -272,8 +272,12 @@ async def handle_rating(update, context):
     query = update.callback_query
     await query.answer()
 
-    data = query.data.split(":")
-    action, category, question_id = data[0], data[1], data[2]
+    # تقسيم البيانات المستلمة
+    try:
+        action, category, question_id = query.data.split(":")
+    except ValueError:
+        await query.message.reply_text("حدث خطأ في البيانات المرسلة.")
+        return
 
     # مرجع Firebase للمسار المحدد
     question_ref = db.reference(f"questions/{category}/{question_id}")
@@ -284,6 +288,7 @@ async def handle_rating(update, context):
         await query.message.reply_text("لم يتم العثور على السؤال المحدد.")
         return
 
+    # تحديث القيم بناءً على الإجراء (إعجاب أو عدم إعجاب)
     if action == "like":
         current_likes = question_data.get("likes", 0)
         question_ref.update({"likes": current_likes + 1})
@@ -291,14 +296,17 @@ async def handle_rating(update, context):
         current_dislikes = question_data.get("dislikes", 0)
         question_ref.update({"dislikes": current_dislikes + 1})
 
-    # جلب القيم الجديدة بعد التحديث
+    # جلب القيم الجديدة من Firebase بعد التحديث
     updated_data = question_ref.get()
     updated_likes = updated_data.get("likes", 0)
     updated_dislikes = updated_data.get("dislikes", 0)
 
     # تحديث الرسالة الأصلية
-    message_lines = query.message.text.split("\n")
-    updated_message = "\n".join(message_lines[:-1]) + f"\n👍 {updated_likes} | 👎 {updated_dislikes}"
+    updated_message = re.sub(
+        r"👍 \d+ \| 👎 \d+",
+        f"👍 {updated_likes} | 👎 {updated_dislikes}",
+        query.message.text
+    )
     await query.message.edit_text(updated_message, parse_mode='HTML')
 
 # إرسال الصور
@@ -333,7 +341,6 @@ def main():
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
-    application.add_handler(CallbackQueryHandler(button))
     application.add_handler(CallbackQueryHandler(handle_rating, pattern=r"^(like|dislike):"))
     application.run_polling()
 
