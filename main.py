@@ -31,6 +31,18 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
+# تسجيل الإعجابات وعدم الإعجاب
+def update_like_dislike(answer_id, action):
+    ref = db.reference(f'answers/{answer_id}')
+    answer_data = ref.get() or {"likes": 0, "dislikes": 0}
+
+    if action == 'like':
+        answer_data['likes'] = answer_data.get('likes', 0) + 1
+    elif action == 'dislike':
+        answer_data['dislikes'] = answer_data.get('dislikes', 0) + 1
+
+    ref.set(answer_data)
+
 # تطبيع النصوص
 def normalize_text(text):
     text = re.sub(r'[^\w\s]', '', text)
@@ -177,6 +189,21 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
+    if query.data.startswith('like_') or query.data.startswith('dislike_'):
+        action, answer_id = query.data.split('_')
+        update_like_dislike(answer_id, action)
+
+        # جلب البيانات المحدثة
+        ref = db.reference(f'answers/{answer_id}')
+        updated_data = ref.get()
+        likes = updated_data.get('likes', 0)
+        dislikes = updated_data.get('dislikes', 0)
+
+        # تحديث الرسالة
+        updated_text = query.message.text.split('\n')
+        updated_text[-1] = f"👍 {likes} | 👎 {dislikes}"
+        await query.edit_message_text('\n'.join(updated_text))
+
     if query.data in category_mapping:
         selected_category = query.data
         question = context.user_data.get('current_question', "")
@@ -236,36 +263,25 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # جلب السؤال الأصلي من النتيجة
-    original_question = result.get('question', 'السؤال غير متوفر')
+    answer_id = result.get('id', 'unknown')
+    likes = result.get('likes', 0)
+    dislikes = result.get('dislikes', 0)
 
-    # بناء الرد الأساسي مع تضمين السؤال الأصلي
     reply = (
-        f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
-        f"القسم: {result['category']}"
+        f"القسم: {result['category']}\n"
+        f"👍 {likes} | 👎 {dislikes}"
     )
-    if result['source_link']:
-        reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
-    if result['video_url']:
-        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # إرسال الرد النهائي
-    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
-
-    # إرسال الصورة إذا وجدت
-    if result['image_url']:
-        await send_image(update.callback_query.message, result['image_url'])
-
-    # عرض أزرار التفاعل
     buttons = [
         [
-            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
-            InlineKeyboardButton("انتهى", callback_data='end')
+            InlineKeyboardButton("👍", callback_data=f'like_{answer_id}'),
+            InlineKeyboardButton("👎", callback_data=f'dislike_{answer_id}')
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
-    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
+    await update.callback_query.message.reply_text(reply, reply_markup=reply_markup)
 
 # إرسال الصور
 async def send_image(message, image_url):
