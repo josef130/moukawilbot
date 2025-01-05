@@ -341,6 +341,7 @@ def main():
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
+    application.add_handler(CallbackQueryHandler(button))
     application.add_handler(CallbackQueryHandler(handle_rating, pattern=r"^(like|dislike):"))
     application.run_polling()
 
