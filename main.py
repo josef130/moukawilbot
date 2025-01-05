@@ -235,12 +235,12 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # جلب السؤال الحالي من بيانات المستخدم
-    current_question = context.user_data.get('current_question', '')
+    # جلب السؤال الأصلي من النتيجة
+    original_question = result.get('question', 'السؤال غير متوفر')
 
-    # بناء الرد الأساسي مع تضمين جزء من السؤال
+    # بناء الرد الأساسي مع تضمين السؤال الأصلي
     reply = (
-        f"السؤال: {current_question[:50]}...\n\n"  # عرض أول 50 حرفًا من السؤال
+        f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
         f"القسم: {result['category']}"
     )
@@ -265,6 +265,7 @@ async def display_answer(update, context, result):
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
 
 # إرسال الصور
 async def send_image(message, image_url):
