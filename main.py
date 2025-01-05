@@ -234,7 +234,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'end':  # إنهاء الإجابة
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
-# عرض الإجابة
+    elif query.data in ['rating_good', 'rating_bad']:  # معاملة تقييم الإجابة
+        await rating_button(update, context)
+
+# عرض الإجابة مع التقييم
 async def display_answer(update, context, result):
     # جلب السؤال الأصلي من النتيجة
     original_question = result.get('question', 'السؤال غير متوفر')
@@ -257,8 +260,12 @@ async def display_answer(update, context, result):
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
-    # عرض أزرار التفاعل
+    # عرض أزرار التفاعل مع التقييم
     buttons = [
+        [
+            InlineKeyboardButton("مفيد", callback_data='rating_good'),
+            InlineKeyboardButton("غير مفيد", callback_data='rating_bad')
+        ],
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
             InlineKeyboardButton("انتهى", callback_data='end')
@@ -267,6 +274,38 @@ async def display_answer(update, context, result):
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
+# التعامل مع تقييم الإجابة
+async def rating_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.data == 'rating_good':
+        # تسجيل التقييم "مفيد"
+        await query.message.reply_text("شكرًا لتقييمك! نحن سعيدون أن الإجابة كانت مفيدة.")
+        # هنا يمكنك إضافة الكود لتخزين التقييم في Firebase إذا رغبت في ذلك
+
+    elif query.data == 'rating_bad':
+        # تسجيل التقييم "غير مفيد"
+        await query.message.reply_text("شكرًا لتقييمك! سنعمل على تحسين الإجابة.")
+        # هنا يمكنك إضافة الكود لتخزين التقييم في Firebase إذا رغبت في ذلك
+
+    elif query.data == 'next_answer':  # عرض الإجابة التالية
+        results = context.user_data.get('results', [])
+        result_index = context.user_data.get('result_index', 0) + 1
+
+        if results and result_index < len(results):
+            context.user_data['result_index'] = result_index
+
+            # إخفاء الرسالة السابقة قبل عرض الرسالة الجديدة
+            await query.edit_message_text("سيتم اظهار اجابة أخرى...")
+
+            await display_answer(update, context, results[result_index])
+        else:
+            await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
+
+    elif query.data == 'end':  # إنهاء الإجابة
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+        
 # إرسال الصور
 async def send_image(message, image_url):
     try:
