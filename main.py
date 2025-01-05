@@ -231,17 +231,17 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # إعداد مسار الإجابة في Firebase
-    answer_key = f"{result['category']}/{result.get('id', 'unknown')}"
-    likes_ref = db.reference(f"likes/{answer_key}")
-    dislikes_ref = db.reference(f"dislikes/{answer_key}")
+    category = result.get('category', 'unknown')
+    question_id = result.get('id', 'unknown')
 
     # جلب القيم الحالية من Firebase
-    likes_count = likes_ref.get() or 0
-    dislikes_count = dislikes_ref.get() or 0
+    question_ref = db.reference(f"questions/{category}/{question_id}")
+    question_data = question_ref.get() or {}
+    likes_count = question_data.get("likes", 0)
+    dislikes_count = question_data.get("dislikes", 0)
 
     # بناء الرد الأساسي
-    reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}\n"
+    reply = f"الإجابة:\n{result['answer']}\nالقسم: {category}\n"
     if result['source_link']:
         reply += f"المصدر: <a href='{result['source_link']}'>رابط المصدر</a>\n"
     if result['video_url']:
@@ -256,8 +256,8 @@ async def display_answer(update, context, result):
     # عرض أزرار التفاعل
     buttons = [
         [
-            InlineKeyboardButton("👍", callback_data=f"like:{answer_key}"),
-            InlineKeyboardButton("👎", callback_data=f"dislike:{answer_key}")
+            InlineKeyboardButton("👍", callback_data=f"like:{category}:{question_id}"),
+            InlineKeyboardButton("👎", callback_data=f"dislike:{category}:{question_id}")
         ],
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
@@ -273,26 +273,32 @@ async def handle_rating(update, context):
     await query.answer()
 
     data = query.data.split(":")
-    action, answer_key = data[0], ":".join(data[1:])
+    action, category, question_id = data[0], data[1], data[2]
 
-    # مرجع Firebase
-    likes_ref = db.reference(f"likes/{answer_key}")
-    dislikes_ref = db.reference(f"dislikes/{answer_key}")
+    # مرجع Firebase للمسار المحدد
+    question_ref = db.reference(f"questions/{category}/{question_id}")
+
+    # جلب القيم الحالية من Firebase
+    question_data = question_ref.get()
+    if not question_data:
+        await query.message.reply_text("لم يتم العثور على السؤال المحدد.")
+        return
 
     if action == "like":
-        current_likes = likes_ref.get() or 0
-        likes_ref.set(current_likes + 1)
+        current_likes = question_data.get("likes", 0)
+        question_ref.update({"likes": current_likes + 1})
     elif action == "dislike":
-        current_dislikes = dislikes_ref.get() or 0
-        dislikes_ref.set(current_dislikes + 1)
+        current_dislikes = question_data.get("dislikes", 0)
+        question_ref.update({"dislikes": current_dislikes + 1})
 
     # جلب القيم الجديدة بعد التحديث
-    likes_count = likes_ref.get() or 0
-    dislikes_count = dislikes_ref.get() or 0
+    updated_data = question_ref.get()
+    updated_likes = updated_data.get("likes", 0)
+    updated_dislikes = updated_data.get("dislikes", 0)
 
     # تحديث الرسالة الأصلية
     message_lines = query.message.text.split("\n")
-    updated_message = "\n".join(message_lines[:-1]) + f"\n👍 {likes_count} | 👎 {dislikes_count}"
+    updated_message = "\n".join(message_lines[:-1]) + f"\n👍 {updated_likes} | 👎 {updated_dislikes}"
     await query.message.edit_text(updated_message, parse_mode='HTML')
 
 # إرسال الصور
