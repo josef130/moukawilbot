@@ -57,15 +57,13 @@ def search_all_categories_from_firebase(question):
 
                         if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                             results.append({
-                                'id': key,
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
-                                'rating': value.get('rating', 0),
                                 'image_url': value.get('image_url', None),
                                 'source_link': value.get('source_link', None),
                                 'video_url': value.get('video_url', None)
                             })
-    return sorted(results, key=lambda x: x['rating'], reverse=True)
+    return results
 
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
@@ -97,16 +95,10 @@ def get_faqs():
     ref = db.reference('faq')
     return ref.get() or {}
 
-# تحديث تقييم الإجابة في Firebase
-def update_answer_rating(answer_id, rating_change):
-    ref = db.reference(f'questions/{answer_id}/rating')
-    current_rating = ref.get() or 0
-    ref.set(current_rating + rating_change)
-
 # البحث في Firebase
 def get_answers_from_firebase(question, category):
     ref = db.reference('questions')
-    category_data = ref.child(category).get()
+    category_data = ref.child(category).get()  # البحث في القسم المحدد
     results = []
 
     normalized_question = normalize_text(question)
@@ -119,15 +111,14 @@ def get_answers_from_firebase(question, category):
 
                 if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                     results.append({
-                        'id': key,
+                        'question': value['question'],  # التأكد من إضافة السؤال هنا
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
-                        'rating': value.get('rating', 0),
                         'image_url': value.get('image_url', None),
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-    return sorted(results, key=lambda x: x['rating'], reverse=True)
+    return results
 
 # البحث في Google
 def google_search(query):
@@ -186,17 +177,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
-    if query.data.startswith("like_") or query.data.startswith("dislike_"):
-        answer_id = query.data.split("_")[1]
-        rating_change = 1 if query.data.startswith("like_") else -1
-        update_answer_rating(answer_id, rating_change)
-        await query.message.reply_text("تم تحديث التقييم. شكرًا لتفاعلك!")
-        return
-
     if query.data in category_mapping:
         selected_category = query.data
         question = context.user_data.get('current_question', "")
-
+        
         # إخفاء الرسالة الأصلية
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
@@ -252,13 +236,21 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # بناء الرد الأساسي
-    reply = f"الإجابة:\n{result['answer']}\nالقسم: {result['category']}"
+    # جلب السؤال الأصلي من النتيجة
+    original_question = result.get('question', 'السؤال غير متوفر')
+
+    # بناء الرد الأساسي مع تضمين السؤال الأصلي
+    reply = (
+        f"السؤال الأصلي: {original_question}\n\n"
+        f"الإجابة:\n{result['answer']}\n"
+        f"القسم: {result['category']}"
+    )
     if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
+    # إرسال الرد النهائي
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
     # إرسال الصورة إذا وجدت
@@ -267,10 +259,6 @@ async def display_answer(update, context, result):
 
     # عرض أزرار التفاعل
     buttons = [
-        [
-            InlineKeyboardButton("👍", callback_data=f"like_{result['id']}"),
-            InlineKeyboardButton("👎", callback_data=f"dislike_{result['id']}")
-        ],
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
             InlineKeyboardButton("انتهى", callback_data='end')
