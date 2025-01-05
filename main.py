@@ -267,7 +267,6 @@ async def display_answer(update, context, result):
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
-
 # إرسال الصور
 async def send_image(message, image_url):
     try:
