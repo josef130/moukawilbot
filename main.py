@@ -253,10 +253,6 @@ async def display_answer(update, context, result):
     # إرسال الرد النهائي
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
-    # إرسال الصورة إذا وجدت
-    if result['image_url']:
-        await send_image(update.callback_query.message, result['image_url'])
-
     # عرض أزرار التفاعل
     buttons = [
         [
@@ -271,14 +267,15 @@ async def display_answer(update, context, result):
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
-    # معالجة التقييمات
-async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
+# معالجة التقييمات
+async def handle_rating(update, context):
     query = update.callback_query
     await query.answer()
 
     data = query.data.split(":")
     action, answer_key = data[0], ":".join(data[1:])
 
+    # مرجع Firebase
     likes_ref = db.reference(f"likes/{answer_key}")
     dislikes_ref = db.reference(f"dislikes/{answer_key}")
 
@@ -289,13 +286,14 @@ async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
         current_dislikes = dislikes_ref.get() or 0
         dislikes_ref.set(current_dislikes + 1)
 
-    # تحديث الرد مع القيم الجديدة
+    # جلب القيم الجديدة بعد التحديث
     likes_count = likes_ref.get() or 0
     dislikes_count = dislikes_ref.get() or 0
-    await query.message.edit_text(
-        f"{query.message.text}\n\nتم التحديث: 👍 {likes_count} | 👎 {dislikes_count}",
-        parse_mode='HTML'
-    )
+
+    # تحديث الرسالة الأصلية
+    message_lines = query.message.text.split("\n")
+    updated_message = "\n".join(message_lines[:-1]) + f"\n👍 {likes_count} | 👎 {dislikes_count}"
+    await query.message.edit_text(updated_message, parse_mode='HTML')
 
 # إرسال الصور
 async def send_image(message, image_url):
