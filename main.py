@@ -128,12 +128,17 @@ def google_search(query):
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
-            first_result = data['items'][0]
-            return first_result.get('snippet', 'لم أتمكن من العثور على معلومات.'), first_result.get('link', '')
+            return [
+                {
+                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'),
+                    'link': item.get('link', '')
+                }
+                for item in data['items']
+            ]
         else:
-            return "لم أتمكن من العثور على معلومات.", ""
+            return []
     else:
-        return "حدث خطأ أثناء الاتصال بـ Google.", ""
+        return []
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -177,7 +182,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
-    if query.data in category_mapping:
+    if query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
         question = context.user_data.get('current_question', "")
         
@@ -194,8 +199,14 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await display_answer(update, context, results[0])
         else:
             # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
-            answer, link = google_search(question)
-            await query.message.reply_text(f"من جوجل:\n{answer}\n{link}")
+            google_results = google_search(question)
+            context.user_data['google_results'] = google_results
+            context.user_data['google_index'] = 0
+
+            if google_results:
+                await display_google_answer(update, context, google_results[0])
+            else:
+                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
     elif query.data == 'search_general':  # زر البحث العام
         question = context.user_data.get('current_question', "")
@@ -214,10 +225,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data['result_index'] = 0
             await display_answer(update, context, all_results[0])
         else:
-            answer, link = google_search(question)
-            await query.message.reply_text(f"من جوجل:\n{answer}\n{link}")
+            google_results = google_search(question)
+            context.user_data['google_results'] = google_results
+            context.user_data['google_index'] = 0
 
-    elif query.data == 'next_answer':  # عرض الإجابة التالية
+            if google_results:
+                await display_google_answer(update, context, google_results[0])
+            else:
+                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
+
+    elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
         results = context.user_data.get('results', [])
         result_index = context.user_data.get('result_index', 0) + 1
 
@@ -231,8 +248,40 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
 
+    elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
+        google_results = context.user_data.get('google_results', [])
+        google_index = context.user_data.get('google_index', 0) + 1
+
+        if google_index < len(google_results):
+            context.user_data['google_index'] = google_index
+            await display_google_answer(update, context, google_results[google_index])
+        else:
+            await query.message.reply_text("لا توجد نتائج إضافية من Google.")
+
     elif query.data == 'end':  # إنهاء الإجابة
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+
+    elif query.data == 'google_end':  # إنهاء البحث في Google
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+
+async def display_google_answer(update, context, result):
+    snippet = result['snippet']
+    link = result['link']
+
+    reply = f"إجابة من Google:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
+
+    # عرض الإجابة
+    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
+
+    # عرض أزرار التفاعل
+    buttons = [
+        [
+            InlineKeyboardButton("إجابة أخرى", callback_data='google_next_answer'),
+            InlineKeyboardButton("انتهى", callback_data='google_end')
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(buttons)
+    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
 # عرض الإجابة
 async def display_answer(update, context, result):
