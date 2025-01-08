@@ -136,7 +136,7 @@ def get_answers_from_firebase(question, category):
 
                 if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                     results.append({
-                        'question': value['question'],  # التأكد من إضافة السؤال هنا
+                        'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
@@ -210,7 +210,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
         question = context.user_data.get('current_question', "")
-        
+
         # إخفاء الرسالة الأصلية
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
@@ -310,19 +310,12 @@ async def display_google_answer(update, context, result):
 
 # تقسيم النصوص الطويلة
 def split_message(message, max_length=4096):
-    """
-    تقسيم النصوص الطويلة إلى أجزاء لا تتجاوز الحد المسموح به.
-    """
     return [message[i:i + max_length] for i in range(0, len(message), max_length)]
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    """
-    عرض الإجابة مع تقسيم النصوص الطويلة وإرسالها تلقائيًا.
-    """
     original_question = result.get('question', 'السؤال غير متوفر')
 
-    # بناء النص الأساسي
     reply = (
         f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
@@ -333,18 +326,14 @@ async def display_answer(update, context, result):
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # تقسيم النصوص الطويلة
     parts = split_message(reply, 1000)
 
-    # إرسال الأجزاء واحدًا تلو الآخر
     for part in parts:
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
 
-    # إرسال الصورة إذا وجدت
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
-    # عرض زر "هل هذه الإجابة مفيدة؟"
     buttons = [
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
