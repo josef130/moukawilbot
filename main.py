@@ -4,7 +4,12 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
+<<<<<<< HEAD
 from keybert import KeyBERT
+=======
+import spacy
+import pytextrank
+>>>>>>> 2a8b71fffb926904e86c2c12b5a10a02af741db4
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -198,13 +203,42 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     message = "الأسئلة المسجلة:\n"
     for question, data in logged_questions.items():
         message += f"{question}: {data['count']} مرة\n"
-    await update.message.reply_text(message)   
+    await update.message.reply_text(message)  
+
+# تحميل نموذج اللغة العربية (تحتاج إلى تثبيت النموذج إذا لم يكن مثبتًا)
+nlp = spacy.blank("ar")
+nlp.add_pipe("textrank")    
+
+ # استخراج الكلمات المفتاحية
+def extract_keywords(text, top_n=5):
+    doc = nlp(text)
+    keywords = [phrase.text for phrase in doc._.phrases[:top_n]]
+    return keywords   
+
+ # تعديل البحث لاستخدام الكلمات المفتاحية
+def search_with_keywords(question):
+    keywords = extract_keywords(question)
+
+    # البحث في Firebase
+    firebase_results = []
+    for keyword in keywords:
+        firebase_results.extend(search_all_categories_from_firebase(keyword))
+
+    # البحث في Google
+    google_results = []
+    for keyword in keywords:
+        google_results.extend(google_search(keyword))
+
+    return firebase_results, google_results    
 
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
     log_question(message)
+
+    # استخراج الكلمات المفتاحية
+    keywords = extract_keywords(message)
 
     # تطبيع النص
     normalized_message = normalize_text(message)
@@ -216,6 +250,9 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
     question = ' '.join(keywords)  # استخدام الكلمات الدلالية بدلاً من النص الأصلي
     context.user_data['current_question'] = question
+
+    # عرض الكلمات المفتاحية كتحقق
+    await update.message.reply_text(f"الكلمات المفتاحية المستخلصة: {', '.join(keywords)}")
 
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
@@ -413,6 +450,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
+
 
 # تشغيل البوت
 def main():
