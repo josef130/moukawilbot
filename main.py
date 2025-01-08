@@ -95,16 +95,29 @@ def search_all_categories_from_firebase(question):
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
     user_id = update.message.from_user.id
-    user_name = update.message.from_user.username or "unknown"
+    user = update.message.from_user
 
-    ref = db.reference('bot_users')
-    users = ref.get() or {}
+    # استخراج البيانات الجديدة
+    new_data = {
+        'first_name': user.first_name or "unknown",
+        'last_name': user.last_name or "unknown",
+        'username': user.username or "unknown",
+        'language_code': user.language_code or "unknown",
+        'added_at': update.message.date.isoformat()
+    }
 
-    if str(user_id) not in users:
-        ref.child(str(user_id)).set({
-            'username': user_name,
-            'added_at': update.message.date.isoformat()
-        })
+    # إعداد مرجع Firebase
+    ref = db.reference(f'bot_users/{user_id}')
+    current_data = ref.get()
+
+    # إذا لم يكن المستخدم موجودًا، يتم الإضافة مباشرة
+    if not current_data:
+        ref.set(new_data)
+    else:
+        # تحديث فقط عند وجود تغييرات
+        updated_data = {key: value for key, value in new_data.items() if current_data.get(key) != value}
+        if updated_data:
+            ref.update(updated_data)
 
 # حساب عدد المستخدمين
 def get_user_count():
