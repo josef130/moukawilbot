@@ -53,6 +53,16 @@ def normalize_text(text):
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
     return text.strip()
 
+def process_long_text(text):
+    # نقوم بتقسيم النص الطويل إلى فقرات صغيرة
+    sentences = nltk.sent_tokenize(text)  
+    all_keywords = []
+    for sentence in sentences:
+        keywords = extract_keywords(sentence)
+        all_keywords.extend(keywords)
+    return all_keywords
+
+
 # استخراج الكلمات الدلالية
 def extract_keywords(text):
     normalized_text = normalize_text(text)
@@ -241,7 +251,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     log_question(message)
 
     # استخراج الكلمات الدلالية
-    keywords = extract_keywords(message)
+    keywords = process_long_text(message)
     print(f"Keywords extracted: {keywords}")
 
     # البحث في Firebase باستخدام الكلمات الدلالية
