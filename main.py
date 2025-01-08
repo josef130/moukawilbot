@@ -147,6 +147,7 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
+    log_question(query)  # تسجيل السؤال
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
 
@@ -164,11 +165,21 @@ def google_search(query):
             return []
     else:
         return []
+    
+async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ref = db.reference('logged_questions')
+    logged_questions = ref.get() or {}
+    message = "الأسئلة المسجلة:\n"
+    for question, data in logged_questions.items():
+        message += f"{question}: {data['count']} مرة\n"
+    await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
+
+    log_question(message)
 
     # تطبيع النص
     normalized_message = normalize_text(message)
@@ -392,6 +403,7 @@ def main():
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(CommandHandler("popular", popular_questions_command))
+    application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
     application.run_polling()
