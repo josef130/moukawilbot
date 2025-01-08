@@ -4,13 +4,16 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
-<<<<<<< HEAD
-from keybert import KeyBERT
-=======
-import spacy
-import pytextrank
->>>>>>> 2a8b71fffb926904e86c2c12b5a10a02af741db4
+import nltk
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
 
+# تحميل بيانات NLTK
+nltk.download('punkt')
+nltk.download('stopwords')
+
+# إعداد قائمة كلمات التوقف
+arabic_stopwords = set(stopwords.words('arabic'))
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -37,20 +40,10 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
-# نموذج KeyBERT
-kw_model = KeyBERT()
-
 # عدادات الإحصائيات
 total_answers = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
 popular_questions = {}
-
-def extract_keywords(question, num_keywords=3):
-    """
-    استخلاص الكلمات الدلالية من النص.
-    """
-    keywords = kw_model.extract_keywords(question, keyphrase_ngram_range=(1, 2), stop_words='arabic', top_n=num_keywords)
-    return [kw[0] for kw in keywords]
 
 # تطبيع النصوص
 def normalize_text(text):
@@ -59,6 +52,34 @@ def normalize_text(text):
     text = text.lower()
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
     return text.strip()
+
+# استخراج الكلمات الدلالية
+def extract_keywords(text):
+    normalized_text = normalize_text(text)
+    tokens = word_tokenize(normalized_text)
+    keywords = [word for word in tokens if word not in arabic_stopwords and len(word) > 2]
+    return keywords
+
+def search_keywords_in_firebase(keywords):
+    ref = db.reference('questions')
+    all_categories_data = ref.get()
+    results = []
+
+    if isinstance(all_categories_data, dict):
+        for category, category_data in all_categories_data.items():
+            if isinstance(category_data, dict):
+                for key, value in category_data.items():
+                    if isinstance(value, dict) and 'question' in value and 'answer' in value:
+                        normalized_db_question = normalize_text(value['question'])
+                        if any(keyword in normalized_db_question for keyword in keywords):
+                            results.append({
+                                'answer': value['answer'],
+                                'category': category_mapping.get(category, 'غير محدد'),
+                                'image_url': value.get('image_url', None),
+                                'source_link': value.get('source_link', None),
+                                'video_url': value.get('video_url', None)
+                            })
+    return results
 
 # تسجيل الإحصائيات
 def log_question(question):
@@ -83,10 +104,12 @@ def increment_answer_count():
     print(f"Total answers updated: {total_answers}")
 
 # البحث في جميع أقسام Firebase
-def search_all_categories_from_firebase(keywords):
+def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
     all_categories_data = ref.get()
     results = []
+
+    normalized_question = normalize_text(question)
 
     if isinstance(all_categories_data, dict):
         for category, category_data in all_categories_data.items():
@@ -96,8 +119,7 @@ def search_all_categories_from_firebase(keywords):
                         normalized_db_question = normalize_text(value['question'])
                         normalized_db_answer = normalize_text(value['answer'])
 
-                        # التحقق باستخدام الكلمات الدلالية
-                        if any(keyword in normalized_db_question or keyword in normalized_db_answer for keyword in keywords):
+                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -176,8 +198,7 @@ def get_answers_from_firebase(question, category):
     return results
 
 # البحث في Google
-def google_search(keywords):
-    query = ' '.join(keywords)  # تحويل الكلمات الدلالية إلى استعلام بحث
+def google_search(query):
     log_question(query)  # تسجيل السؤال
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
@@ -203,57 +224,67 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     message = "الأسئلة المسجلة:\n"
     for question, data in logged_questions.items():
         message += f"{question}: {data['count']} مرة\n"
-    await update.message.reply_text(message)  
+    await update.message.reply_text(message)   
 
-# تحميل نموذج اللغة العربية (تحتاج إلى تثبيت النموذج إذا لم يكن مثبتًا)
-nlp = spacy.blank("ar")
-nlp.add_pipe("textrank")    
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import ContextTypes
 
- # استخراج الكلمات المفتاحية
-def extract_keywords(text, top_n=5):
-    doc = nlp(text)
-    keywords = [phrase.text for phrase in doc._.phrases[:top_n]]
-    return keywords   
-
- # تعديل البحث لاستخدام الكلمات المفتاحية
-def search_with_keywords(question):
-    keywords = extract_keywords(question)
-
-    # البحث في Firebase
-    firebase_results = []
-    for keyword in keywords:
-        firebase_results.extend(search_all_categories_from_firebase(keyword))
-
-    # البحث في Google
-    google_results = []
-    for keyword in keywords:
-        google_results.extend(google_search(keyword))
-
-    return firebase_results, google_results    
-
+# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # تسجيل المستخدم
     await log_user(update)
+
+    # قراءة الرسالة الواردة
     message = update.message.text.strip()
 
+    # تسجيل السؤال
     log_question(message)
 
-    # استخراج الكلمات المفتاحية
+    # استخراج الكلمات الدلالية
     keywords = extract_keywords(message)
+    print(f"Keywords extracted: {keywords}")
+
+    # البحث في Firebase باستخدام الكلمات الدلالية
+    firebase_results = search_keywords_in_firebase(keywords)
+    if firebase_results:
+        context.user_data['results'] = firebase_results
+        context.user_data['result_index'] = 0
+        await display_answer(update, context, firebase_results[0])
+        return
+
+    # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
+    google_results = google_search(' '.join(keywords))
+    if google_results:
+        context.user_data['google_results'] = google_results
+        context.user_data['google_index'] = 0
+        await display_google_answer(update, context, google_results[0])
+        return
+    else:
+        await update.message.reply_text("لم أتمكن من العثور على معلومات.")
 
     # تطبيع النص
     normalized_message = normalize_text(message)
 
-    # استخراج الكلمات الدلالية
-    keywords = extract_keywords(normalized_message)
-    print(f"الكلمات الدلالية المستخلصة: {keywords}")
+    # جلب البيانات من Firebase
+    greetings = get_greetings()  # قائمة التحيات من Firebase
+    faqs = get_faqs()  # قاموس الأسئلة المتكررة من Firebase
 
-    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
-    question = ' '.join(keywords)  # استخدام الكلمات الدلالية بدلاً من النص الأصلي
+    # التحقق من الأسئلة المتكررة
+    for faq_question, faq_answer in faqs.items():
+        if normalize_text(faq_question) in normalized_message:
+            await update.message.reply_text(faq_answer)
+            return
+
+    # التحقق من التحيات
+    if normalized_message in greetings:
+        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
+        return
+
+    # إذا لم يكن السؤال تحية أو سؤال متكرر
+    question = message
     context.user_data['current_question'] = question
 
-    # عرض الكلمات المفتاحية كتحقق
-    await update.message.reply_text(f"الكلمات المفتاحية المستخلصة: {', '.join(keywords)}")
-
+    # إنشاء أزرار التصنيفات
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
@@ -262,6 +293,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
+    # إرسال الرد مع أزرار الخيارات
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
 # معالجة الأزرار
