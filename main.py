@@ -283,12 +283,21 @@ async def display_google_answer(update, context, result):
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
+# تقسيم النصوص الطويلة
+def split_message(message, max_length=4096):
+    """
+    تقسيم النصوص الطويلة إلى أجزاء لا تتجاوز الحد المسموح به.
+    """
+    return [message[i:i + max_length] for i in range(0, len(message), max_length)]
+
 # عرض الإجابة
 async def display_answer(update, context, result):
-    # جلب السؤال الأصلي من النتيجة
+    """
+    عرض الإجابة مع تقسيم النصوص الطويلة وتوفير زر "المزيد".
+    """
     original_question = result.get('question', 'السؤال غير متوفر')
 
-    # بناء الرد الأساسي مع تضمين السؤال الأصلي
+    # بناء النص الأساسي
     reply = (
         f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
@@ -299,25 +308,53 @@ async def display_answer(update, context, result):
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # إرسال الرد النهائي
-    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
+    # تقسيم النصوص الطويلة
+    parts = split_message(reply, 1000)
+    context.user_data['answer_parts'] = parts
+    context.user_data['part_index'] = 0
 
-    # إرسال الصورة إذا وجدت
+    # عرض الجزء الأول
+    await update.callback_query.message.reply_text(parts[0], parse_mode='HTML')
+
+    # عرض الصورة إذا وجدت
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
-    # عرض أزرار التفاعل
-    buttons = [
-        [
-            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
-            InlineKeyboardButton("انتهى", callback_data='end')
-        ]
-    ]
-    reply_markup = InlineKeyboardMarkup(buttons)
-    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+    # إضافة زر "المزيد" إذا كان هناك أجزاء إضافية
+    if len(parts) > 1:
+        buttons = [[InlineKeyboardButton("المزيد", callback_data='more_answer')]]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await update.callback_query.message.reply_text("هل تريد عرض المزيد؟", reply_markup=reply_markup)
+
+# معالجة زر "المزيد"
+async def handle_more_answer(update, context):
+    """
+    عرض الجزء التالي من الإجابة عند الضغط على زر "المزيد".
+    """
+    query = update.callback_query
+    await query.answer()
+
+    parts = context.user_data.get('answer_parts', [])
+    index = context.user_data.get('part_index', 0) + 1
+
+    if index < len(parts):
+        # عرض الجزء التالي
+        context.user_data['part_index'] = index
+        await query.message.reply_text(parts[index], parse_mode='HTML')
+
+        # إذا كان هناك المزيد من الأجزاء، استمر في عرض زر "المزيد"
+        if index < len(parts) - 1:
+            buttons = [[InlineKeyboardButton("المزيد", callback_data='more_answer')]]
+            reply_markup = InlineKeyboardMarkup(buttons)
+            await query.message.reply_text("هل تريد عرض المزيد؟", reply_markup=reply_markup)
+    else:
+        await query.message.reply_text("تم عرض كامل الإجابة.")
 
 # إرسال الصور
 async def send_image(message, image_url):
+    """
+    إرسال الصور إذا توفرت في الإجابة.
+    """
     try:
         response = requests.get(image_url)
         if response.status_code == 200:
@@ -347,6 +384,7 @@ def main():
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
+    application.add_handler(CallbackQueryHandler(handle_more_answer, pattern='^more_answer$'))
     application.add_handler(CallbackQueryHandler(button))
     application.run_polling()
 
