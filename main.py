@@ -31,6 +31,11 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
+# عدادات الإحصائيات
+total_answers = 0
+section_usage = {key: 0 for key in category_mapping.keys()}
+popular_questions = {}
+
 # تطبيع النصوص
 def normalize_text(text):
     text = re.sub(r'[^\w\s]', '', text)
@@ -39,10 +44,30 @@ def normalize_text(text):
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
     return text.strip()
 
+# تسجيل الإحصائيات
+def log_question(question):
+    ref = db.reference('logged_questions')
+    normalized_question = normalize_text(question)
+    question_data = ref.child(normalized_question).get() or {'count': 0}
+    question_data['count'] += 1
+    ref.child(normalized_question).set(question_data)
+
+    # تحديث قائمة الأسئلة الأكثر شيوعًا
+    popular_questions[normalized_question] = question_data['count']
+
+def update_section_usage(section):
+    global section_usage
+    if section in section_usage:
+        section_usage[section] += 1
+
+def increment_answer_count():
+    global total_answers
+    total_answers += 1
+
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
-    all_categories_data = ref.get()  # جلب جميع الأقسام
+    all_categories_data = ref.get()
     results = []
 
     normalized_question = normalize_text(question)
@@ -346,7 +371,21 @@ async def send_image(message, image_url):
 # عرض الإحصائيات
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_count = get_user_count()
-    await update.message.reply_text(f"عدد المستخدمين الحاليين: {user_count}")
+    stats_message = (
+        f"عدد المستخدمين الحاليين: {user_count}\n"
+        f"عدد الإجابات المقدمة: {total_answers}\n"
+        f"الأقسام الأكثر استخدامًا: \n" + 
+        '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
+    )
+    await update.message.reply_text(stats_message)
+
+# عرض الأسئلة الأكثر شيوعًا
+async def popular_questions_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    sorted_questions = sorted(popular_questions.items(), key=lambda x: x[1], reverse=True)
+    popular_message = "الأسئلة الأكثر شيوعًا:\n"
+    for question, count in sorted_questions[:5]:
+        popular_message += f"{question}: {count} مرة\n"
+    await update.message.reply_text(popular_message)
 
 # أوامر بدء البوت
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -362,6 +401,7 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
+    application.add_handler(CommandHandler("popular", popular_questions_command))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
     application.run_polling()
