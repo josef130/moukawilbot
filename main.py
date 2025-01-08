@@ -59,10 +59,12 @@ def update_section_usage(section):
     global section_usage
     if section in section_usage:
         section_usage[section] += 1
+        print(f"Section usage updated for {section}: {section_usage[section]}")
 
 def increment_answer_count():
     global total_answers
     total_answers += 1
+    print(f"Total answers updated: {total_answers}")
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
@@ -220,6 +222,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
+        update_section_usage(selected_category)  # تسجيل استخدام القسم
         question = context.user_data.get('current_question', "")
 
         # إخفاء الرسالة الأصلية
@@ -325,6 +328,10 @@ def split_message(message, max_length=4096):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
+
+    global total_answers  # استخدم المتغير العام
+    increment_answer_count()  # زيادة عدد الإجابات المقدمة
+
     original_question = result.get('question', 'السؤال غير متوفر')
 
     reply = (
@@ -370,11 +377,11 @@ async def send_image(message, image_url):
 
 # عرض الإحصائيات
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_count = get_user_count()
+    user_count = get_user_count()  # الحصول على عدد المستخدمين
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
         f"عدد الإجابات المقدمة: {total_answers}\n"
-        f"الأقسام الأكثر استخدامًا: \n" + 
+        f"الأقسام الأكثر استخدامًا:\n" +
         '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
     )
     await update.message.reply_text(stats_message)
@@ -394,7 +401,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
-
 
 # تشغيل البوت
 def main():
