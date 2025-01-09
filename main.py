@@ -298,8 +298,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # **البحث في جميع الأقسام والحقول**
         for key in ordered_categories:
             for field in search_fields_priority:
-                results = get_answers_from_firebase(question, key, field=field)  # البحث في الحقل المحدد
-                all_results.extend([(key, field, result) for result in results])  # تخزين القسم والحقل مع الإجابة
+                try:
+                    results = get_answers_from_firebase(question, key, field=field)  # البحث في الحقل المحدد
+                    all_results.extend([(key, field, result) for result in results])  # تخزين القسم والحقل مع الإجابة
+                except Exception as e:
+                    print(f"Error while searching in category '{key}' and field '{field}': {e}")
 
         # **إخفاء الرسالة الأصلية**
         await query.edit_message_text("جاري البحث بشكل عام...")
