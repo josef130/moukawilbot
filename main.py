@@ -146,10 +146,11 @@ def get_answers_from_firebase(question, category):
     if isinstance(category_data, dict):
         for key, value in category_data.items():
             if isinstance(value, dict) and 'question' in value and 'answer' in value:
+                # تطبيع الحقول من قاعدة البيانات
                 normalized_db_question = normalize_text(value['question'])
                 normalized_db_answer = normalize_text(value['answer'])
                 
-                # البحث أولاً في question
+                # البحث أولاً في `question`
                 if normalized_question in normalized_db_question:
                     results.append({
                         'question': value['question'],
@@ -159,7 +160,7 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-                # إذا لم يتم العثور في question، البحث في tags (إذا كانت موجودة)
+                # إذا لم يتم العثور في `question`، البحث في `tags` (إذا كانت موجودة)
                 elif 'tags' in value:
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
@@ -171,7 +172,7 @@ def get_answers_from_firebase(question, category):
                             'source_link': value.get('source_link', None),
                             'video_url': value.get('video_url', None)
                         })
-                # إذا لم يتم العثور في tags، البحث في answer
+                # إذا لم يتم العثور في `tags`، البحث في `answer`
                 elif normalized_question in normalized_db_answer:
                     results.append({
                         'question': value['question'],
