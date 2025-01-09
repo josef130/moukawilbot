@@ -202,6 +202,7 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
+# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
@@ -211,8 +212,13 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # تطبيع النص
     normalized_message = normalize_text(message)
 
-    # التحقق من طول السؤال
-    if len(message.split()) > 2:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
+    # التحقق من طول السؤال (عدد الأسطر)
+    if len(message.splitlines()) > 5:  # الحد الأقصى لعدد الأسطر يمكن تعديله حسب الحاجة
+        await update.message.reply_text("سؤالك يحتوي على عدة أسطر. من فضلك حاول تبسيط السؤال أو إعادة صياغته في سطر واحد.")
+        return
+
+    # التحقق من طول السؤال (عدد الكلمات)
+    if len(message.split()) > 10:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
         await update.message.reply_text("سؤالك طويل جدًا أو معقد. من فضلك حاول تبسيط السؤال أو تقسيمه.")
         return
 
