@@ -220,7 +220,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     # التحقق من طول السؤال (عدد الكلمات)
-    if len(message.split()) > 50:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
+    if len(message.split()) > 2:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
         await update.message.reply_text("سؤالك طويل جدًا أو معقد. من فضلك حاول تبسيط السؤال أو تقسيمه.")
         return
 
