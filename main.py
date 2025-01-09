@@ -256,7 +256,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
-# معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -316,16 +315,17 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
         results = context.user_data.get('results', [])
-        result_index = context.user_data.get('result_index', 0) + 1
+        result_index = context.user_data.get('result_index', 0)
+
+        # تحديث المؤشر للانتقال إلى الإجابة التالية
+        result_index += 1
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
-
-            # إخفاء الرسالة السابقة قبل عرض الرسالة الجديدة
-            await query.edit_message_text("سيتم اظهار اجابة أخرى...")
-
+            # عرض الإجابة التالية
             await display_answer(update, context, results[result_index])
         else:
+            # إذا لم توجد إجابة أخرى
             await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
 
     elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
