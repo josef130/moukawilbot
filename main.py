@@ -206,23 +206,16 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
+    # التحقق من طول السؤال
+    word_count = len(message.split())
+    if word_count > 5:  # التحقق إذا كان السؤال طويلًا جدًا
+        await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو تقسيمه إلى عدة أجزاء.")
+        return  # التوقف عن تنفيذ باقي الكود
+
     log_question(message)
 
     # تطبيع النص
     normalized_message = normalize_text(message)
-
-    # تقسيم النص إلى أسطر
-    lines = message.splitlines()  # تقسيم النص إلى أسطر
-
-    # التحقق من الأسطر
-    if len(lines) > 1:  # إذا كان هناك أكثر من سطر
-        await update.message.reply_text("سؤالك يحتوي على أسطر متعددة. من فضلك حاول تبسيط السؤال أو إعادة صياغته في سطر واحد.")
-        return
-
-    # التحقق من طول السؤال (عدد الكلمات)
-    if len(message.split()) > 2:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
-        await update.message.reply_text("سؤالك طويل جدًا أو معقد. من فضلك حاول تبسيط السؤال أو تقسيمه.")
-        return
 
     # جلب البيانات من Firebase
     greetings = get_greetings()
