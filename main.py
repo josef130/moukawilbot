@@ -149,9 +149,9 @@ def get_answers_from_firebase(question, category):
                 normalized_db_question = normalize_text(value['question'])
                 normalized_db_answer = normalize_text(value['answer'])
 
-                # أولاً: البحث في الحقل "question"
-                if normalized_question in normalized_db_question:
-                    results.append({
+                # ترتيب الأولوية في البحث
+                if normalized_question in normalized_db_question:  # أولوية البحث في السؤال
+                    results.insert(0, {  # أولوية عالية
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
@@ -159,13 +159,10 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-                    continue  # الانتقال إلى العنصر التالي بعد العثور على تطابق
-                
-                # ثانياً: البحث في الحقل "tags" (إذا وجد)
-                if 'tags' in value:
+                elif 'tags' in value:  # البحث في الوسوم
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
-                        results.append({
+                        results.append({  # أولوية متوسطة
                             'question': value['question'],
                             'answer': value['answer'],
                             'category': category_mapping.get(category, 'غير محدد'),
@@ -173,11 +170,8 @@ def get_answers_from_firebase(question, category):
                             'source_link': value.get('source_link', None),
                             'video_url': value.get('video_url', None)
                         })
-                        continue  # الانتقال إلى العنصر التالي بعد العثور على تطابق
-
-                # ثالثاً: البحث في الحقل "answer"
-                if normalized_question in normalized_db_answer:
-                    results.append({
+                elif normalized_question in normalized_db_answer:  # البحث في الإجابة
+                    results.append({  # أولوية منخفضة
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
