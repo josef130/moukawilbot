@@ -66,8 +66,7 @@ def increment_answer_count():
     total_answers += 1
     print(f"Total answers updated: {total_answers}")
 
-# البحث في جميع أقسام Firebase مع ترتيب البحث
-# البحث في جميع أقسام Firebase مع ترتيب البحث
+# البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
     all_categories_data = ref.get()
@@ -80,32 +79,10 @@ def search_all_categories_from_firebase(question):
             if isinstance(category_data, dict):
                 for key, value in category_data.items():
                     if isinstance(value, dict) and 'question' in value and 'answer' in value:
-                        # تطبيع الحقول
                         normalized_db_question = normalize_text(value['question'])
                         normalized_db_answer = normalize_text(value['answer'])
-                        tags = value.get('tags', [])
-                        normalized_tags = [normalize_text(tag) for tag in tags]  # تعديل هنا للتعامل مع tags كمصفوفة
 
-                        # البحث في "question" أولاً
-                        if normalized_question in normalized_db_question:
-                            results.append({
-                                'answer': value['answer'],
-                                'category': category_mapping.get(category, 'غير محدد'),
-                                'image_url': value.get('image_url', None),
-                                'source_link': value.get('source_link', None),
-                                'video_url': value.get('video_url', None)
-                            })
-                        # إذا لم يتم العثور في "question"، البحث في "tags"
-                        elif any(normalized_question in tag for tag in normalized_tags):
-                            results.append({
-                                'answer': value['answer'],
-                                'category': category_mapping.get(category, 'غير محدد'),
-                                'image_url': value.get('image_url', None),
-                                'source_link': value.get('source_link', None),
-                                'video_url': value.get('video_url', None)
-                            })
-                        # إذا لم يتم العثور في "tags"، البحث في "answer"
-                        elif normalized_question in normalized_db_answer:
+                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -114,7 +91,6 @@ def search_all_categories_from_firebase(question):
                                 'video_url': value.get('video_url', None)
                             })
     return results
-
 
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
@@ -172,7 +148,7 @@ def get_answers_from_firebase(question, category):
             if isinstance(value, dict) and 'question' in value and 'answer' in value:
                 normalized_db_question = normalize_text(value['question'])
                 normalized_db_answer = normalize_text(value['answer'])
-
+                # بحث في الحقول
                 if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                     results.append({
                         'question': value['question'],
@@ -182,6 +158,18 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
+                # البحث في الـ tags أيضًا
+                if 'tags' in value:
+                    normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
+                    if normalized_question in normalized_db_tags:
+                        results.append({
+                            'question': value['question'],
+                            'answer': value['answer'],
+                            'category': category_mapping.get(category, 'غير محدد'),
+                            'image_url': value.get('image_url', None),
+                            'source_link': value.get('source_link', None),
+                            'video_url': value.get('video_url', None)
+                        })
     return results
 
 # البحث في Google
@@ -195,7 +183,7 @@ def google_search(query):
         if 'items' in data:
             return [
                 {
-                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'),
+                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
                     'link': item.get('link', '')
                 }
                 for item in data['items']
@@ -289,7 +277,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         all_results = []
 
         # البحث في جميع الأقسام
-        for key in list(category_mapping.keys())[:8]:
+        for key in category_mapping.keys():
             results = get_answers_from_firebase(question, key)
             all_results.extend(results)
 
@@ -339,6 +327,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data == 'google_end':  # إنهاء البحث في Google
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
