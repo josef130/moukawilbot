@@ -4,7 +4,6 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
-from keywords import extract_keywords_rake
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -44,31 +43,6 @@ def normalize_text(text):
     text = text.lower()
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
     return text.strip()
-
-# البحث في Firebase باستخدام كلمات دلالية
-def search_in_firebase(keywords):
-    ref = db.reference('questions')
-    all_data = ref.get()
-    results = []
-
-    if not all_data or not isinstance(all_data, dict):
-        return results
-
-    for category, questions in all_data.items():
-        if not isinstance(questions, dict):
-            continue
-        for key, value in questions.items():
-            if 'question' in value and 'answer' in value:
-                normalized_question = normalize_text(value['question'])
-                for keyword in keywords:
-                    if keyword in normalized_question:
-                        results.append({
-                            'question': value['question'],
-                            'answer': value['answer'],
-                            'category': category
-                        })
-                        break
-    return results
 
 # تسجيل الإحصائيات
 def log_question(question):
@@ -217,24 +191,42 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await log_user(update)
     message = update.message.text.strip()
-    await update.message.reply_text("جارٍ تحليل سؤالك...")
-    
-    # استخراج الكلمات الدلالية
-    keywords = extract_keywords_rake(message)
-    if not keywords:
-        await update.message.reply_text("لم أتمكن من استخراج كلمات دلالية من السؤال.")
+
+    log_question(message)
+
+    # تطبيع النص
+    normalized_message = normalize_text(message)
+
+    # جلب البيانات من Firebase
+    greetings = get_greetings()
+    faqs = get_faqs()
+
+    # التحقق من الأسئلة المتكررة
+    for faq_question, faq_answer in faqs.items():
+        if normalize_text(faq_question) in normalized_message:
+            await update.message.reply_text(faq_answer)
+            return
+
+    # التحقق من التحيات
+    if normalized_message in greetings:
+        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
         return
 
-    # البحث في Firebase
-    results = search_in_firebase(keywords)
-    if results:
-        for result in results[:5]:  # عرض أول 5 نتائج
-            await update.message.reply_text(
-                f"سؤال: {result['question']}\nإجابة: {result['answer']}\nالقسم: {result['category']}"
-            )
-    else:
-        await update.message.reply_text("لم أتمكن من العثور على نتائج مناسبة في قاعدة البيانات.")
+    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
+    question = message
+    context.user_data['current_question'] = question
+
+    category_buttons = [
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
+        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
+    ]
+    reply_markup = InlineKeyboardMarkup(category_buttons)
+
+    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
