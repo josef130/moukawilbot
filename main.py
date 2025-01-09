@@ -291,18 +291,22 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         question = context.user_data.get('current_question', "")
         all_results = []
 
-        # البحث في جميع الأقسام
-        for key in category_mapping.keys():
-            results = get_answers_from_firebase(question, key)
-            all_results.extend(results)
+        # **ترتيب الأقسام**
+        ordered_categories = list(category_mapping.keys())  # تأكد من ترتيب الأقسام حسب الأولوية
 
-        # إخفاء الرسالة الأصلية
+        # **البحث في جميع الأقسام وفقًا للترتيب**
+        for key in ordered_categories:
+            results = get_answers_from_firebase(question, key)
+            all_results.extend([(key, result) for result in results])  # تخزين القسم مع الإجابة لتمييز المصدر
+
+        # **إخفاء الرسالة الأصلية**
         await query.edit_message_text("جاري البحث بشكل عام...")
 
         if all_results:
-            context.user_data['results'] = all_results
+            # **ترتيب الإجابات حسب الأقسام**
+            context.user_data['results'] = [result for _, result in all_results]
             context.user_data['result_index'] = 0
-            await display_answer(update, context, all_results[0])
+            await display_answer(update, context, all_results[0][1])  # عرض أول إجابة
         else:
             google_results = google_search(question)
             context.user_data['google_results'] = google_results
