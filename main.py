@@ -211,14 +211,16 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # تطبيع النص
     normalized_message = normalize_text(message)
 
-    # التحقق من طول السؤال (عدد الأسطر)
-    lines = message.strip().splitlines()  # تقسيم النص إلى أسطر مع إزالة المسافات الزائدة
+    # تقسيم النص إلى أسطر
+    lines = message.splitlines()  # تقسيم النص إلى أسطر
+
+    # التحقق من الأسطر
     if len(lines) > 1:  # إذا كان هناك أكثر من سطر
         await update.message.reply_text("سؤالك يحتوي على أسطر متعددة. من فضلك حاول تبسيط السؤال أو إعادة صياغته في سطر واحد.")
         return
 
     # التحقق من طول السؤال (عدد الكلمات)
-    if len(message.split()) > 10:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
+    if len(message.split()) > 50:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
         await update.message.reply_text("سؤالك طويل جدًا أو معقد. من فضلك حاول تبسيط السؤال أو تقسيمه.")
         return
 
@@ -250,7 +252,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
-
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
