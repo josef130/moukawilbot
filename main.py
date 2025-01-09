@@ -4,15 +4,6 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
-from transformers import pipeline, AutoTokenizer, AutoModelForTokenClassification
-
-
-
-# تحميل مكتبة Transformers
-model_name = "dslim/bert-base-NER"
-tokenizer = AutoTokenizer.from_pretrained(model_name)
-model = AutoModelForTokenClassification.from_pretrained(model_name)
-ner_pipeline = pipeline("ner", model=model, tokenizer=tokenizer)
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -39,12 +30,6 @@ category_mapping = {
     'category10': 'من نحن',
     'category11': 'اتصل بنا'
 }
-
-# استخراج الكلمات المفتاحية باستخدام NER
-def extract_keywords(question):
-    entities = ner_pipeline(question)
-    keywords = [entity['word'] for entity in entities if entity['entity'].startswith("B-")]
-    return keywords
 
 # عدادات الإحصائيات
 total_answers = 0
@@ -80,11 +65,6 @@ def increment_answer_count():
     global total_answers
     total_answers += 1
     print(f"Total answers updated: {total_answers}")
-
- # استخلاص الكلمة الدلالية
-def extract_keywords(question):
-    words = question.split()
-    return words[:3] if len(words) > 3 else words
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
@@ -182,16 +162,24 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
+    log_question(query)  # تسجيل السؤال
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
+
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
             return [
-                {'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 'link': item.get('link', '')}
+                {
+                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'),
+                    'link': item.get('link', '')
+                }
                 for item in data['items']
             ]
-    return []
+        else:
+            return []
+    else:
+        return []
     
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ref = db.reference('logged_questions')
@@ -203,40 +191,42 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await log_user(update)
     message = update.message.text.strip()
-    await update.message.reply_text("جارٍ تحليل سؤالك واستخراج الكلمات المفتاحية...")
 
-    # استخراج الكلمات المفتاحية
-    keywords = extract_keywords(message)
-    if not keywords:
-        await update.message.reply_text("لم أتمكن من تحديد كلمات مفتاحية واضحة. يمكنك إعادة صياغة سؤالك.")
+    log_question(message)
+
+    # تطبيع النص
+    normalized_message = normalize_text(message)
+
+    # جلب البيانات من Firebase
+    greetings = get_greetings()
+    faqs = get_faqs()
+
+    # التحقق من الأسئلة المتكررة
+    for faq_question, faq_answer in faqs.items():
+        if normalize_text(faq_question) in normalized_message:
+            await update.message.reply_text(faq_answer)
+            return
+
+    # التحقق من التحيات
+    if normalized_message in greetings:
+        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
         return
 
-    await update.message.reply_text(f"الكلمات المفتاحية المستخرجة: {', '.join(keywords)}")
+    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
+    question = message
+    context.user_data['current_question'] = question
 
-    # البحث في Firebase
-def search_firebase(question_keywords):
-    ref = db.reference('questions')
-    all_categories_data = ref.get()
-    results = []
+    category_buttons = [
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
+        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
+    ]
+    reply_markup = InlineKeyboardMarkup(category_buttons)
 
-    if isinstance(all_categories_data, dict):
-        for category, category_data in all_categories_data.items():
-            if isinstance(category_data, dict):
-                for key, value in category_data.items():
-                    if isinstance(value, dict) and 'question' in value and 'answer' in value:
-                        for keyword in question_keywords:
-                            if keyword in value['question']:
-                                results.append({
-                                    'question': value['question'],
-                                    'answer': value['answer'],
-                                    'category': category_mapping.get(category, 'غير محدد'),
-                                    'image_url': value.get('image_url', None),
-                                    'source_link': value.get('source_link', None),
-                                    'video_url': value.get('video_url', None)
-                                })
-                                break
-    return results
+    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -326,10 +316,24 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'google_end':  # إنهاء البحث في Google
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
-# عرض إجابة Google
 async def display_google_answer(update, context, result):
-    reply = f"إجابة من Google:\n{result['snippet']}\n<a href='{result['link']}'>رابط المصدر</a>"
-    await update.message.reply_text(reply, parse_mode='HTML')
+    snippet = result['snippet']
+    link = result['link']
+
+    reply = f"إجابة من Google:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
+
+    # عرض الإجابة
+    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
+
+    # عرض أزرار التفاعل
+    buttons = [
+        [
+            InlineKeyboardButton("إجابة أخرى", callback_data='google_next_answer'),
+            InlineKeyboardButton("انتهى", callback_data='google_end')
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(buttons)
+    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
 # تقسيم النصوص الطويلة
 def split_message(message, max_length=4096):
@@ -337,8 +341,14 @@ def split_message(message, max_length=4096):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
+
+    global total_answers  # استخدم المتغير العام
+    increment_answer_count()  # زيادة عدد الإجابات المقدمة
+
+    original_question = result.get('question', 'السؤال غير متوفر')
+
     reply = (
-        f"السؤال الأصلي: {result['question']}\n\n"
+        f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
         f"القسم: {result['category']}"
     )
@@ -347,7 +357,22 @@ async def display_answer(update, context, result):
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    await update.message.reply_text(reply, parse_mode='HTML')
+    parts = split_message(reply, 1000)
+
+    for part in parts:
+        await update.callback_query.message.reply_text(part, parse_mode='HTML')
+
+    if result['image_url']:
+        await send_image(update.callback_query.message, result['image_url'])
+
+    buttons = [
+        [
+            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
+            InlineKeyboardButton("انتهى", callback_data='end')
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(buttons)
+    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
 # إرسال الصور
 async def send_image(message, image_url):
