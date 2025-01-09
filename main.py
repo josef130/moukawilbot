@@ -211,6 +211,11 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # تطبيع النص
     normalized_message = normalize_text(message)
 
+    # التحقق من طول السؤال
+    if len(message.split()) > 50:  # الحد الأقصى للكلمات يمكن تعديله حسب الحاجة
+        await update.message.reply_text("سؤالك طويل جدًا أو معقد. من فضلك حاول تبسيط السؤال أو تقسيمه.")
+        return
+
     # جلب البيانات من Firebase
     greetings = get_greetings()
     faqs = get_faqs()
