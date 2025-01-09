@@ -66,6 +66,11 @@ def increment_answer_count():
     total_answers += 1
     print(f"Total answers updated: {total_answers}")
 
+ # استخلاص الكلمة الدلالية
+def extract_keywords(question):
+    words = question.split()
+    return words[:3] if len(words) > 3 else words
+
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
@@ -189,7 +194,6 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
         message += f"{question}: {data['count']} مرة\n"
     await update.message.reply_text(message)   
 
-# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
@@ -198,6 +202,10 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # تطبيع النص
     normalized_message = normalize_text(message)
+
+    # استخلاص الكلمة الدلالية
+    keywords = extract_keywords(normalized_message)
+    search_query = ' '.join(keywords)
 
     # جلب البيانات من Firebase
     greetings = get_greetings()
