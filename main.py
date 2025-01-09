@@ -151,36 +151,33 @@ def get_answers_from_firebase(question, category):
 
                 # ترتيب الأولوية في البحث
                 if normalized_question in normalized_db_question:  # أولوية البحث في السؤال
-                    results.append({
+                    results.insert(0, {  # أولوية عالية
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
                         'source_link': value.get('source_link', None),
-                        'video_url': value.get('video_url', None),
-                        'priority': 1  # أولوية عالية
+                        'video_url': value.get('video_url', None)
                     })
                 elif 'tags' in value:  # البحث في الوسوم
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
-                        results.append({
+                        results.append({  # أولوية متوسطة
                             'question': value['question'],
                             'answer': value['answer'],
                             'category': category_mapping.get(category, 'غير محدد'),
                             'image_url': value.get('image_url', None),
                             'source_link': value.get('source_link', None),
-                            'video_url': value.get('video_url', None),
-                            'priority': 2  # أولوية متوسطة
+                            'video_url': value.get('video_url', None)
                         })
                 elif normalized_question in normalized_db_answer:  # البحث في الإجابة
-                    results.append({
+                    results.append({  # أولوية منخفضة
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
                         'source_link': value.get('source_link', None),
-                        'video_url': value.get('video_url', None),
-                        'priority': 3  # أولوية منخفضة
+                        'video_url': value.get('video_url', None)
                     })
 
     return results
@@ -259,7 +256,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
-# معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
