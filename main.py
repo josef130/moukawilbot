@@ -189,44 +189,45 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
         message += f"{question}: {data['count']} مرة\n"
     await update.message.reply_text(message)   
 
+# Extract keywords from long questions
+def extract_keywords(text):
+    """
+    Extract the most relevant keywords from the user's input.
+    """
+    words = text.split()
+    # Filter out common stopwords (expandable as needed)
+    stopwords = {'في', 'على', 'من', 'إلى', 'أن', 'هو', 'هل', 'ما', 'لماذا', 'كيف', 'هذا'}
+    keywords = [word for word in words if word not in stopwords and len(word) > 2]
+    return ' '.join(keywords)    
+
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Handle incoming messages, process keywords, and fetch results from Firebase or Google.
+    """
+    user_question = update.message.text.strip()
     await log_user(update)
-    message = update.message.text.strip()
 
-    log_question(message)
+    # Extract keywords for search
+    keywords = extract_keywords(user_question)
 
-    # تطبيع النص
-    normalized_message = normalize_text(message)
+    # Search in Firebase using extracted keywords
+    firebase_results = search_all_categories_from_firebase(keywords)
 
-    # جلب البيانات من Firebase
-    greetings = get_greetings()
-    faqs = get_faqs()
+    if firebase_results:
+        response = "\n\n".join([
+            f"السؤال: {item['category']}\nالإجابة: {item['answer']}" for item in firebase_results
+        ])
+        await update.message.reply_text(response)
+    else:
+        google_results = google_search(keywords)
 
-    # التحقق من الأسئلة المتكررة
-    for faq_question, faq_answer in faqs.items():
-        if normalize_text(faq_question) in normalized_message:
-            await update.message.reply_text(faq_answer)
-            return
-
-    # التحقق من التحيات
-    if normalized_message in greetings:
-        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
-        return
-
-    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
-    question = message
-    context.user_data['current_question'] = question
-
-    category_buttons = [
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
-        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
-    ]
-    reply_markup = InlineKeyboardMarkup(category_buttons)
-
-    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
+        if google_results:
+            first_result = google_results[0]
+            reply = f"إجابة من Google:\n{first_result['snippet']}\n<a href='{first_result['link']}'>رابط المصدر</a>"
+            await update.message.reply_text(reply, parse_mode='HTML')
+        else:
+            await update.message.reply_text("عذرًا، لم أتمكن من العثور على إجابة لسؤالك.")
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
