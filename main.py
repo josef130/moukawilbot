@@ -67,6 +67,7 @@ def increment_answer_count():
     print(f"Total answers updated: {total_answers}")
 
 # البحث في جميع أقسام Firebase مع ترتيب البحث
+# البحث في جميع أقسام Firebase مع ترتيب البحث
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
     all_categories_data = ref.get()
@@ -82,8 +83,8 @@ def search_all_categories_from_firebase(question):
                         # تطبيع الحقول
                         normalized_db_question = normalize_text(value['question'])
                         normalized_db_answer = normalize_text(value['answer'])
-                        tags = value.get('tags', '')
-                        normalized_tags = normalize_text(tags)
+                        tags = value.get('tags', [])
+                        normalized_tags = [normalize_text(tag) for tag in tags]  # تعديل هنا للتعامل مع tags كمصفوفة
 
                         # البحث في "question" أولاً
                         if normalized_question in normalized_db_question:
@@ -95,7 +96,7 @@ def search_all_categories_from_firebase(question):
                                 'video_url': value.get('video_url', None)
                             })
                         # إذا لم يتم العثور في "question"، البحث في "tags"
-                        elif normalized_question in normalized_tags:
+                        elif any(normalized_question in tag for tag in normalized_tags):
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -113,6 +114,7 @@ def search_all_categories_from_firebase(question):
                                 'video_url': value.get('video_url', None)
                             })
     return results
+
 
 # تسجيل المستخدم في Firebase
 async def log_user(update: Update):
