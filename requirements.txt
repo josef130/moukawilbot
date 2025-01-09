@@ -1,3 +1,4 @@
 firebase-admin==6.1.0
 python-telegram-bot==20.5
 requests==2.31.0
+rake-nltk==1.0.4
