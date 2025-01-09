@@ -4,7 +4,14 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
+<<<<<<< HEAD
 from keywords import extract_keywords_rake
+=======
+from keywords import extract_keywords
+
+import nltk
+nltk.download('stopwords')
+>>>>>>> e14142b9e0cc2805d5ebbb38c56b0cbec1f0d73e
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -218,6 +225,7 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.message.text.strip()
+<<<<<<< HEAD
     await update.message.reply_text("جارٍ تحليل سؤالك...")
     
     # استخراج الكلمات الدلالية
@@ -235,6 +243,45 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
     else:
         await update.message.reply_text("لم أتمكن من العثور على نتائج مناسبة في قاعدة البيانات.")
+=======
+
+    log_question(message)
+
+    # استخلاص الكلمات الدلالية
+    keywords = extract_keywords(message)
+    search_query = " ".join(keywords)  # تحويل الكلمات الدلالية إلى جملة واحدة للبحث
+
+    # جلب البيانات من Firebase باستخدام الكلمات الدلالية
+    greetings = get_greetings()
+    faqs = get_faqs()
+
+    # التحقق من الأسئلة المتكررة
+    for faq_question, faq_answer in faqs.items():
+        if normalize_text(faq_question) in normalize_text(message):
+            await update.message.reply_text(faq_answer)
+            return
+
+    # التحقق من التحيات
+    if normalize_text(message) in greetings:
+        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
+        return
+
+    # متابعة العملية العادية باستخدام الكلمات الدلالية
+    context.user_data['current_question'] = search_query
+
+    category_buttons = [
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
+        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
+        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
+    ]
+    reply_markup = InlineKeyboardMarkup(category_buttons)
+
+    await update.message.reply_text(
+        f"الكلمات الدلالية المستخلصة: {'، '.join(keywords)}\nمن فضلك اختر القسم الذي تريد البحث فيه:", 
+        reply_markup=reply_markup
+    )
+>>>>>>> e14142b9e0cc2805d5ebbb38c56b0cbec1f0d73e
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
