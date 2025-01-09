@@ -213,7 +213,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     normalized_message = normalize_text(message)
 
     # التحقق من طول السؤال (عدد الأسطر)
-    if len(message.splitlines()) > 5:  # الحد الأقصى لعدد الأسطر يمكن تعديله حسب الحاجة
+    if len(message.splitlines()) > 1:  # الحد الأقصى لعدد الأسطر يمكن تعديله حسب الحاجة
         await update.message.reply_text("سؤالك يحتوي على عدة أسطر. من فضلك حاول تبسيط السؤال أو إعادة صياغته في سطر واحد.")
         return
 
