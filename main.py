@@ -159,7 +159,7 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-                # إذا لم يتم العثور، البحث في tags
+                # إذا لم يتم العثور في question، البحث في tags (إذا كانت موجودة)
                 elif 'tags' in value:
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
@@ -171,7 +171,7 @@ def get_answers_from_firebase(question, category):
                             'source_link': value.get('source_link', None),
                             'video_url': value.get('video_url', None)
                         })
-                # إذا لم يتم العثور، البحث في answer
+                # إذا لم يتم العثور في tags، البحث في answer
                 elif normalized_question in normalized_db_answer:
                     results.append({
                         'question': value['question'],
