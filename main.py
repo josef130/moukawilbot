@@ -148,7 +148,7 @@ def get_answers_from_firebase(question, category):
             if isinstance(value, dict) and 'question' in value and 'answer' in value:
                 normalized_db_question = normalize_text(value['question'])
                 normalized_db_answer = normalize_text(value['answer'])
-                # بحث في الحقول
+
                 if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                     results.append({
                         'question': value['question'],
@@ -158,18 +158,6 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-                # البحث في الـ tags أيضًا
-                if 'tags' in value:
-                    normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
-                    if normalized_question in normalized_db_tags:
-                        results.append({
-                            'question': value['question'],
-                            'answer': value['answer'],
-                            'category': category_mapping.get(category, 'غير محدد'),
-                            'image_url': value.get('image_url', None),
-                            'source_link': value.get('source_link', None),
-                            'video_url': value.get('video_url', None)
-                        })
     return results
 
 # البحث في Google
@@ -183,7 +171,7 @@ def google_search(query):
         if 'items' in data:
             return [
                 {
-                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
+                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'),
                     'link': item.get('link', '')
                 }
                 for item in data['items']
@@ -277,7 +265,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         all_results = []
 
         # البحث في جميع الأقسام
-        for key in category_mapping.keys():
+        for key in list(category_mapping.keys())[:8]:
             results = get_answers_from_firebase(question, key)
             all_results.extend(results)
 
@@ -327,7 +315,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data == 'google_end':  # إنهاء البحث في Google
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
-
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
@@ -427,7 +414,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
-
 
 # تشغيل البوت
 def main():
