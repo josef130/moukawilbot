@@ -202,7 +202,6 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
-# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
@@ -213,8 +212,9 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     normalized_message = normalize_text(message)
 
     # التحقق من طول السؤال (عدد الأسطر)
-    if len(message.splitlines()) > 1:  # الحد الأقصى لعدد الأسطر يمكن تعديله حسب الحاجة
-        await update.message.reply_text("سؤالك يحتوي على عدة أسطر. من فضلك حاول تبسيط السؤال أو إعادة صياغته في سطر واحد.")
+    lines = message.strip().splitlines()  # تقسيم النص إلى أسطر مع إزالة المسافات الزائدة
+    if len(lines) > 1:  # إذا كان هناك أكثر من سطر
+        await update.message.reply_text("سؤالك يحتوي على أسطر متعددة. من فضلك حاول تبسيط السؤال أو إعادة صياغته في سطر واحد.")
         return
 
     # التحقق من طول السؤال (عدد الكلمات)
@@ -250,6 +250,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
+
 
 # معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
