@@ -151,33 +151,36 @@ def get_answers_from_firebase(question, category):
 
                 # ترتيب الأولوية في البحث
                 if normalized_question in normalized_db_question:  # أولوية البحث في السؤال
-                    results.insert(0, {  # أولوية عالية
+                    results.append({
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
                         'source_link': value.get('source_link', None),
-                        'video_url': value.get('video_url', None)
+                        'video_url': value.get('video_url', None),
+                        'priority': 1  # أولوية عالية
                     })
                 elif 'tags' in value:  # البحث في الوسوم
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
-                        results.append({  # أولوية متوسطة
+                        results.append({
                             'question': value['question'],
                             'answer': value['answer'],
                             'category': category_mapping.get(category, 'غير محدد'),
                             'image_url': value.get('image_url', None),
                             'source_link': value.get('source_link', None),
-                            'video_url': value.get('video_url', None)
+                            'video_url': value.get('video_url', None),
+                            'priority': 2  # أولوية متوسطة
                         })
                 elif normalized_question in normalized_db_answer:  # البحث في الإجابة
-                    results.append({  # أولوية منخفضة
+                    results.append({
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
                         'image_url': value.get('image_url', None),
                         'source_link': value.get('source_link', None),
-                        'video_url': value.get('video_url', None)
+                        'video_url': value.get('video_url', None),
+                        'priority': 3  # أولوية منخفضة
                     })
 
     return results
@@ -256,6 +259,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
+# معالجة الأزرار
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -291,27 +295,18 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         question = context.user_data.get('current_question', "")
         all_results = []
 
-        # **ترتيب الأقسام والحقول**
-        ordered_categories = list(category_mapping.keys())  # ترتيب الأقسام حسب الأولوية
-        search_fields_priority = ['question', 'tags', 'answer']  # ترتيب الحقول حسب الأولوية
+        # البحث في جميع الأقسام
+        for key in category_mapping.keys():
+            results = get_answers_from_firebase(question, key)
+            all_results.extend(results)
 
-        # **البحث في جميع الأقسام والحقول**
-        for key in ordered_categories:
-            for field in search_fields_priority:
-                try:
-                    results = get_answers_from_firebase(question, key, field=field)  # البحث في الحقل المحدد
-                    all_results.extend([(key, field, result) for result in results])  # تخزين القسم والحقل مع الإجابة
-                except Exception as e:
-                    print(f"Error while searching in category '{key}' and field '{field}': {e}")
-
-        # **إخفاء الرسالة الأصلية**
+        # إخفاء الرسالة الأصلية
         await query.edit_message_text("جاري البحث بشكل عام...")
 
         if all_results:
-            # **ترتيب الإجابات**
-            context.user_data['results'] = [result for _, _, result in all_results]
+            context.user_data['results'] = all_results
             context.user_data['result_index'] = 0
-            await display_answer(update, context, all_results[0][2])  # عرض أول إجابة
+            await display_answer(update, context, all_results[0])
         else:
             google_results = google_search(question)
             context.user_data['google_results'] = google_results
