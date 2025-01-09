@@ -6,6 +6,9 @@ from telegram.ext import Application, CommandHandler, MessageHandler, filters, C
 import re
 from keywords import extract_keywords
 
+import nltk
+nltk.download('stopwords')
+
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
