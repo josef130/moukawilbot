@@ -66,7 +66,7 @@ def increment_answer_count():
     total_answers += 1
     print(f"Total answers updated: {total_answers}")
 
-# البحث في جميع أقسام Firebase
+# البحث في جميع أقسام Firebase مع ترتيب البحث
 def search_all_categories_from_firebase(question):
     ref = db.reference('questions')
     all_categories_data = ref.get()
@@ -79,10 +79,32 @@ def search_all_categories_from_firebase(question):
             if isinstance(category_data, dict):
                 for key, value in category_data.items():
                     if isinstance(value, dict) and 'question' in value and 'answer' in value:
+                        # تطبيع الحقول
                         normalized_db_question = normalize_text(value['question'])
                         normalized_db_answer = normalize_text(value['answer'])
+                        tags = value.get('tags', '')
+                        normalized_tags = normalize_text(tags)
 
-                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
+                        # البحث في "question" أولاً
+                        if normalized_question in normalized_db_question:
+                            results.append({
+                                'answer': value['answer'],
+                                'category': category_mapping.get(category, 'غير محدد'),
+                                'image_url': value.get('image_url', None),
+                                'source_link': value.get('source_link', None),
+                                'video_url': value.get('video_url', None)
+                            })
+                        # إذا لم يتم العثور في "question"، البحث في "tags"
+                        elif normalized_question in normalized_tags:
+                            results.append({
+                                'answer': value['answer'],
+                                'category': category_mapping.get(category, 'غير محدد'),
+                                'image_url': value.get('image_url', None),
+                                'source_link': value.get('source_link', None),
+                                'video_url': value.get('video_url', None)
+                            })
+                        # إذا لم يتم العثور في "tags"، البحث في "answer"
+                        elif normalized_question in normalized_db_answer:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
