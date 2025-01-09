@@ -148,8 +148,9 @@ def get_answers_from_firebase(question, category):
             if isinstance(value, dict) and 'question' in value and 'answer' in value:
                 normalized_db_question = normalize_text(value['question'])
                 normalized_db_answer = normalize_text(value['answer'])
-                # بحث في الحقول
-                if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
+                
+                # البحث أولاً في question
+                if normalized_question in normalized_db_question:
                     results.append({
                         'question': value['question'],
                         'answer': value['answer'],
@@ -158,8 +159,8 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-                # البحث في الـ tags أيضًا
-                if 'tags' in value:
+                # إذا لم يتم العثور، البحث في tags
+                elif 'tags' in value:
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
                         results.append({
@@ -170,6 +171,17 @@ def get_answers_from_firebase(question, category):
                             'source_link': value.get('source_link', None),
                             'video_url': value.get('video_url', None)
                         })
+                # إذا لم يتم العثور، البحث في answer
+                elif normalized_question in normalized_db_answer:
+                    results.append({
+                        'question': value['question'],
+                        'answer': value['answer'],
+                        'category': category_mapping.get(category, 'غير محدد'),
+                        'image_url': value.get('image_url', None),
+                        'source_link': value.get('source_link', None),
+                        'video_url': value.get('video_url', None)
+                    })
+
     return results
 
 # البحث في Google
