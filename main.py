@@ -285,7 +285,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("تعذر العثور على المعلومات الخاصة بقسم 'من نحن'.")
 
-
     elif query.data == 'category11':  # التعامل مع زر "اتصل بنا"
         buttons = [
             [
@@ -302,16 +301,14 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
         telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
         note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
-
-
+        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")
 
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
         update_section_usage(selected_category)  # تسجيل استخدام القسم
         question = context.user_data.get('current_question', "")
 
-        # إخفاء الرسالة الأصلية
+        # إخفاء الرسالة الأصلية وإظهار رسالة جديدة
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
         # البحث في القسم المحدد
@@ -342,7 +339,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             results = get_answers_from_firebase(question, key)
             all_results.extend(results)
 
-        # إخفاء الرسالة الأصلية
+        # إخفاء الرسالة الأصلية وإظهار رسالة جديدة
         await query.edit_message_text("جاري البحث بشكل عام...")
 
         # ترتيب الأولويات للبحث العام
@@ -379,11 +376,9 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
-             # عرض الإجابة التالية
-            await query.edit_message_text("جاري اختيار إجابة أخرى...")  # تعديل الرسالة هنا
+            await query.edit_message_text("جاري اختيار إجابة أخرى...")  # إخفاء الرسالة السابقة وإظهار الجديدة
             await display_answer(update, context, results[result_index])
         else:
-             # إذا لم توجد إجابة أخرى
             await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")  # حذف الرسالة السابقة
 
     elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
@@ -397,16 +392,19 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
 
     elif query.data == 'end':  # إنهاء الإجابة
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+        await query.edit_message_text("تم إنهاء الإجابة. شكرًا لك!")  # إخفاء الرسالة السابقة وإظهار الرسالة النهائية
 
     elif query.data == 'google_end':  # إنهاء البحث في Google
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+        await query.edit_message_text("تم إنهاء الإجابة. شكرًا لك!")  # إخفاء الرسالة السابقة وإظهار الرسالة النهائية
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
     link = result['link']
 
     reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
+
+    # إخفاء الرسالة الأصلية
+    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى ...")
 
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
