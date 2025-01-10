@@ -380,7 +380,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
              # عرض الإجابة التالية
-            await query.edit_message_text("جاري اختيار إجابة أخرى...")  # تعديل الرسالة هنا
+            await query.edit_message_text("جاري البحث...")  # تعديل الرسالة هنا
             await display_answer(update, context, results[result_index])
         else:
              # إذا لم توجد إجابة أخرى
@@ -409,7 +409,7 @@ async def display_google_answer(update, context, result):
     reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
 
     # إخفاء الرسالة الأصلية
-    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى...")
+    await update.callback_query.edit_message_text("جاري البحث...")
 
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
