@@ -407,6 +407,9 @@ async def display_google_answer(update, context, result):
 
     reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
 
+    # إخفاء الرسالة الأصلية
+    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى...")
+
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
@@ -426,7 +429,6 @@ def split_message(message, max_length=4096):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-
     global total_answers  # استخدم المتغير العام
     increment_answer_count()  # زيادة عدد الإجابات المقدمة
 
@@ -443,6 +445,9 @@ async def display_answer(update, context, result):
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
     parts = split_message(reply, 1000)
+
+    # إخفاء الرسالة الأصلية
+    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى...")
 
     for part in parts:
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
