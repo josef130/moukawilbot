@@ -296,10 +296,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("اختر طريقة الاتصال:", reply_markup=reply_markup)
 
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
-        await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: support@example.com")
+        await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
         telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
+        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
         await query.message.reply_text(f"للتواصل مع الدعم، يمكنك زيارة حسابنا على تيليجرام: {telegram_link}")
 
     elif query.data in category_mapping:  # البحث في قسم محدد
