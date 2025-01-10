@@ -285,6 +285,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("تعذر العثور على المعلومات الخاصة بقسم 'من نحن'.")
 
+
     elif query.data == 'category11':  # التعامل مع زر "اتصل بنا"
         buttons = [
             [
@@ -301,7 +302,9 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
         telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
         note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")
+        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
+
+
 
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
@@ -376,9 +379,12 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
+             # عرض الإجابة التالية
+            await query.edit_message_text("جاري اختيار إجابة أخرى...")  # تعديل الرسالة هنا
             await display_answer(update, context, results[result_index])
         else:
-            await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
+             # إذا لم توجد إجابة أخرى
+            await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")  # حذف الرسالة السابقة
 
     elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
         google_results = context.user_data.get('google_results', [])
@@ -390,9 +396,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
 
-    elif query.data in ['end', 'google_end']:  # إنهاء الإجابة
+    elif query.data == 'end':  # إنهاء الإجابة
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
+    elif query.data == 'google_end':  # إنهاء البحث في Google
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
@@ -401,7 +409,7 @@ async def display_google_answer(update, context, result):
     reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
 
     # إخفاء الرسالة الأصلية
-    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى ...")
+    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى...")
 
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
