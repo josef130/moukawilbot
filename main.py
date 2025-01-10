@@ -299,7 +299,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: support@example.com")
 
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
-        telegram_link = "https://t.me/your_telegram_username"  # استبدل بـ اسم المستخدم في تيليجرام
+        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
         await query.message.reply_text(f"للتواصل مع الدعم، يمكنك زيارة حسابنا على تيليجرام: {telegram_link}")
 
     elif query.data in category_mapping:  # البحث في قسم محدد
@@ -328,7 +328,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await display_google_answer(update, context, google_results[0])
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
-                
+
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
