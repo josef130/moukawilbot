@@ -302,7 +302,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
         telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
         note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}")        
+        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
 
 
 
