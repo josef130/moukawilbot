@@ -285,6 +285,23 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("تعذر العثور على المعلومات الخاصة بقسم 'من نحن'.")
 
+    elif query.data == 'category11':  # التعامل مع زر "اتصل بنا"
+        buttons = [
+            [
+                InlineKeyboardButton("البريد الإلكتروني", callback_data='email'),
+                InlineKeyboardButton("التواصل مع الدعم", callback_data='support')
+            ]
+        ]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await query.message.reply_text("اختر طريقة الاتصال:", reply_markup=reply_markup)
+
+    elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
+        await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: support@example.com")
+
+    elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
+        telegram_link = "https://t.me/your_telegram_username"  # استبدل بـ اسم المستخدم في تيليجرام
+        await query.message.reply_text(f"للتواصل مع الدعم، يمكنك زيارة حسابنا على تيليجرام: {telegram_link}")
+
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
         update_section_usage(selected_category)  # تسجيل استخدام القسم
@@ -311,74 +328,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await display_google_answer(update, context, google_results[0])
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
-
-    elif query.data == 'search_general':  # زر البحث العام
-        question = context.user_data.get('current_question', "")
-        all_results = []
-
-        # البحث في جميع الأقسام
-        for key in category_mapping.keys():
-            results = get_answers_from_firebase(question, key)
-            all_results.extend(results)
-
-        # إخفاء الرسالة الأصلية
-        await query.edit_message_text("جاري البحث بشكل عام...")
-
-        # ترتيب الأولويات للبحث العام
-        priority_results = sorted(
-            all_results,
-            key=lambda result: (
-                'question' in result and normalize_text(question) in normalize_text(result['question']),
-                'tags' in result and normalize_text(question) in [normalize_text(tag) for tag in result.get('tags', [])],
-                'answer' in result and normalize_text(question) in normalize_text(result['answer'])
-            ),
-            reverse=True
-        )
-
-        if priority_results:
-            context.user_data['results'] = priority_results
-            context.user_data['result_index'] = 0
-            await display_answer(update, context, priority_results[0])
-        else:
-            google_results = google_search(question)
-            context.user_data['google_results'] = google_results
-            context.user_data['google_index'] = 0
-
-            if google_results:
-                await display_google_answer(update, context, google_results[0])
-            else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
-
-    elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
-        results = context.user_data.get('results', [])
-        result_index = context.user_data.get('result_index', 0)
-
-        # تحديث المؤشر للانتقال إلى الإجابة التالية
-        result_index += 1
-
-        if results and result_index < len(results):
-            context.user_data['result_index'] = result_index
-            # عرض الإجابة التالية
-            await display_answer(update, context, results[result_index])
-        else:
-            # إذا لم توجد إجابة أخرى
-            await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
-
-    elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
-        google_results = context.user_data.get('google_results', [])
-        google_index = context.user_data.get('google_index', 0) + 1
-
-        if google_index < len(google_results):
-            context.user_data['google_index'] = google_index
-            await display_google_answer(update, context, google_results[google_index])
-        else:
-            await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
-
-    elif query.data == 'end':  # إنهاء الإجابة
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
-
-    elif query.data == 'google_end':  # إنهاء البحث في Google
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+                
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
