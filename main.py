@@ -285,6 +285,27 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("تعذر العثور على المعلومات الخاصة بقسم 'من نحن'.")
 
+
+    elif query.data == 'category11':  # التعامل مع زر "اتصل بنا"
+        buttons = [
+            [
+                InlineKeyboardButton("البريد الإلكتروني", callback_data='email'),
+                InlineKeyboardButton("استشارة خبير", callback_data='support')
+            ]
+        ]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await query.message.reply_text("اختر طريقة الاتصال بالدعم:", reply_markup=reply_markup)
+
+    elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
+        await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
+
+    elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
+        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
+        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
+        await query.message.reply_text(f"للتواصل مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}")        
+
+
+
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
         update_section_usage(selected_category)  # تسجيل استخدام القسم
@@ -379,11 +400,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data == 'google_end':  # إنهاء البحث في Google
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
-
-    elif query.data == 'support':  # زر التواصل مع الدعم
-        telegram_link = "https://t.me/patchikaofficiel"
-        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل مع الدعم، يمكنك زيارة حسابنا على تيليجرام: {telegram_link}{note}")
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
