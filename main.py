@@ -408,7 +408,7 @@ async def display_google_answer(update, context, result):
     reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
 
     # إخفاء الرسالة الأصلية
-    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى 2...")
+    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى ...")
 
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
@@ -445,9 +445,6 @@ async def display_answer(update, context, result):
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
     parts = split_message(reply, 1000)
-
-    # إخفاء الرسالة الأصلية
-    await update.callback_query.edit_message_text("جاري اختيار إجابة أخرى 1...")
 
     for part in parts:
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
