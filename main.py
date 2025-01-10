@@ -347,7 +347,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data['google_index'] = google_index
             await display_google_answer(update, context, google_results[google_index])
         else:
-            await query.message.reply_text("لا توجد نتائج إضافية من Google.")
+            await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
 
     elif query.data == 'end':  # إنهاء الإجابة
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
