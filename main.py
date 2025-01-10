@@ -379,11 +379,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
-            # عرض الإجابة التالية
+             # عرض الإجابة التالية
             await display_answer(update, context, results[result_index])
         else:
-            # إذا لم توجد إجابة أخرى
-            await query.message.reply_text("لا توجد إجابة أخرى متوفرة.")
+             # إذا لم توجد إجابة أخرى
+            await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")  # حذف الرسالة السابقة
 
     elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
         google_results = context.user_data.get('google_results', [])
