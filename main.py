@@ -380,6 +380,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if results and result_index < len(results):
             context.user_data['result_index'] = result_index
              # عرض الإجابة التالية
+            await query.edit_message_text("جاري البحث...")  # تعديل الرسالة هنا
             await display_answer(update, context, results[result_index])
         else:
              # إذا لم توجد إجابة أخرى
