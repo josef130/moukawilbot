@@ -396,11 +396,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
 
-    elif query.data == 'end':  # إنهاء الإجابة
-        # تعديل الرسالة الحالية لتكون فارغة أو إخفاء الرسالة
-        await query.edit_message_text("تم إنهاء الإجابة. شكرًا لك!")
-
+    if query.data == 'end':  # إنهاء الإجابة
+        # حذف الرسالة التي تحتوي على أزرار التفاعل
+        await query.message.delete()
+        # إرسال رسالة شكر
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+    
     elif query.data == 'google_end':  # إنهاء البحث في Google
+        # حذف الرسالة التي تحتوي على أزرار التفاعل
+        await query.message.delete()
+        # إرسال رسالة شكر
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
 async def display_google_answer(update, context, result):
