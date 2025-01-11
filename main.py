@@ -35,6 +35,8 @@ category_mapping = {
 total_answers = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
 popular_questions = {}
+firebase_answer_count = 0
+google_answer_count = 0
 
 # تطبيع النصوص
 def normalize_text(text):
@@ -68,6 +70,7 @@ def increment_answer_count():
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
+    global firebase_answer_count  # لاستخدام العداد العالمي
     ref = db.reference('questions')
     all_categories_data = ref.get()
     results = []
@@ -83,6 +86,7 @@ def search_all_categories_from_firebase(question):
                         normalized_db_answer = normalize_text(value['answer'])
 
                         if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
+                            firebase_answer_count += 1  # زيادة العداد
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -184,6 +188,7 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
+    global google_answer_count  # لاستخدام العداد العالمي
     log_question(query)  # تسجيل السؤال
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
@@ -191,9 +196,10 @@ def google_search(query):
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
+            google_answer_count += len(data['items'])  # زيادة العداد بعدد العناصر
             return [
                 {
-                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
+                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'),
                     'link': item.get('link', '')
                 }
                 for item in data['items']
@@ -215,6 +221,10 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
+
+    # عدادات الإجابات
+    firebase_answer_count = 0
+    google_answer_count = 0
 
     # التحقق من طول السؤال
     word_count = len(message.split())
@@ -253,6 +263,13 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("بحث عام", callback_data='search_general')]
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
+
+    # عرض الإحصائيات
+    await update.message.reply_text(
+    f"عدد الإجابات التي تم العثور عليها:\n"
+    f"- من Firebase: {firebase_answer_count}\n"
+    f"- من Google: {google_answer_count}\n"
+    f"الإجمالي: {firebase_answer_count + google_answer_count}"
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
