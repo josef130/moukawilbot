@@ -393,10 +393,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if google_index < len(google_results):
             context.user_data['google_index'] = google_index
 
+            # عرض رسالة "جاري البحث" مؤقتًا
+            await query.message.reply_text("جاري البحث...")
+
             # حذف الرسالة التي تحتوي على أزرار التفاعل
             await query.message.delete()
-
-            await query.edit_message_text("جاري البحث...")  # تعديل الرسالة هنا
 
             await display_google_answer(update, context, google_results[google_index])
         
