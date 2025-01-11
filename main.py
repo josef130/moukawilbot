@@ -4,6 +4,7 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
+from keywords import extract_keywords
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -224,37 +225,24 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     log_question(message)
 
-    # تطبيع النص
+    # تطبيع النص واستخراج الكلمات الدلالية
     normalized_message = normalize_text(message)
-
-    # جلب البيانات من Firebase
-    greetings = get_greetings()
-    faqs = get_faqs()
-
-    # التحقق من الأسئلة المتكررة
-    for faq_question, faq_answer in faqs.items():
-        if normalize_text(faq_question) in normalized_message:
-            await update.message.reply_text(faq_answer)
-            return
-
-    # التحقق من التحيات
-    if normalized_message in greetings:
-        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
-        return
-
-    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
-    question = message
-    context.user_data['current_question'] = question
-
-    category_buttons = [
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
-        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
-    ]
-    reply_markup = InlineKeyboardMarkup(category_buttons)
-
-    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
+    keywords = extract_keywords(normalized_message)
+    
+    # تحويل الكلمات الدلالية إلى نص واحد للبحث
+    search_query = " ".join(keywords)
+    
+    # البحث في Firebase باستخدام الكلمات الدلالية
+    results = search_all_categories_from_firebase(search_query)
+    if results:
+        await display_answer(update, context, results[0])
+    else:
+        # البحث في Google في حال عدم العثور على نتائج في Firebase
+        google_results = google_search(search_query)
+        if google_results:
+            await display_google_answer(update, context, google_results[0])
+        else:
+            await update.message.reply_text("لم أتمكن من العثور على معلومات ذات صلة.")
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
