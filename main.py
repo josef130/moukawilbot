@@ -397,7 +397,8 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
 
     elif query.data == 'end':  # إنهاء الإجابة
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+        # تعديل الرسالة الحالية لتكون فارغة أو إخفاء الرسالة
+        await query.edit_message_text("تم إنهاء الإجابة. شكرًا لك!")
 
     elif query.data == 'google_end':  # إنهاء البحث في Google
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
