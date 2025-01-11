@@ -507,6 +507,13 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # تشغيل البوت
 def main():
+    text = "Python is great. Python is fun."
+    print("Input text:", text)
+    
+    # استخراج الكلمات المفتاحية
+    keywords = extract_keywords(text)
+    print("Extracted keywords:", keywords)
+
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
