@@ -419,6 +419,9 @@ async def display_google_answer(update, context, result):
 
     reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
 
+    # إخفاء الرسالة الأصلية
+    await update.callback_query.edit_message_text("جاري البحث...")
+
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
 
