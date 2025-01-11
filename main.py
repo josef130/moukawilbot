@@ -396,6 +396,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # حذف الرسالة التي تحتوي على أزرار التفاعل
             await query.message.delete()
 
+            await query.edit_message_text("جاري البحث...")  # تعديل الرسالة هنا
             await display_google_answer(update, context, google_results[google_index])
         
         else:
