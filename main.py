@@ -392,7 +392,12 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if google_index < len(google_results):
             context.user_data['google_index'] = google_index
+
+            # حذف الرسالة التي تحتوي على أزرار التفاعل
+            await query.message.delete()
+
             await display_google_answer(update, context, google_results[google_index])
+        
         else:
             await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
 
