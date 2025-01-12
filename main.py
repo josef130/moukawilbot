@@ -45,23 +45,14 @@ def normalize_text(text):
     return text.strip()
 
 # تسجيل الإحصائيات
-def log_question(question, source):
+def log_question(question):
     ref = db.reference('logged_questions')
     normalized_question = normalize_text(question)
-    question_data = ref.child(normalized_question).get() or {'count': 0, 'firebase_number': 0, 'google_number': 0}
-
-    # تحديث العدادات بناءً على المصدر (Firebase أو Google)
-    if source == 'firebase':
-        question_data['firebase_number'] += 1
-    elif source == 'google':
-        question_data['google_number'] += 1
-
-    # زيادة العدد الكلي
+    question_data = ref.child(normalized_question).get() or {'count': 0}
     question_data['count'] += 1
-    
     ref.child(normalized_question).set(question_data)
 
-    # تحديث قائمة الأسئلة الأكثر شيوعًا (اختياري)
+    # تحديث قائمة الأسئلة الأكثر شيوعًا
     popular_questions[normalized_question] = question_data['count']
 
 def update_section_usage(section):
@@ -217,8 +208,8 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     logged_questions = ref.get() or {}
     message = "الأسئلة المسجلة:\n"
     for question, data in logged_questions.items():
-        message += f"{question}: {data['count']} مرة - تم البحث عنها في Firebase: {data['firebase_number']} مرة - تم البحث عنها في Google: {data['google_number']} مرة\n"
-    await update.message.reply_text(message)
+        message += f"{question}: {data['count']} مرة\n"
+    await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -227,7 +218,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # التحقق من طول السؤال
     word_count = len(message.split())
-    if word_count > 6:  # التحقق إذا كان السؤال طويلًا جدًا
+    if word_count > 5:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return  # التوقف عن تنفيذ باقي الكود
 
