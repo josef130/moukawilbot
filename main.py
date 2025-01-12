@@ -220,7 +220,13 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
-    # اكتشاف اللغة
+    # التحقق من طول النص
+    if len(message) < 3:
+        # إذا كان النص قصيرًا جدًا ولا يمكن الكشف عن لغته
+        await update.message.reply_text("يرجى إدخال سؤال أطول قليلاً ليتمكن البوت من الإجابة.")
+        return
+
+    # محاولة اكتشاف اللغة
     try:
         detected_language = detect(message)
     except LangDetectException:
