@@ -229,9 +229,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # جلب البيانات من Firebase
     greetings = get_greetings()
-    greetings_fr = greetings.get('greetings_fr', [])
-    greetings_en = greetings.get('greetings_en', [])
-    greetings_ar = greetings.get('greetings', [])
     faqs = get_faqs()
 
     # التحقق من الأسئلة المتكررة
@@ -240,19 +237,9 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(faq_answer)
             return
 
-    # التحقق من التحيات العربية
-    if normalized_message in greetings_ar:
+    # التحقق من التحيات
+    if normalized_message in greetings:
         await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
-        return
-
-    # التحقق من التحيات الفرنسية
-    if normalized_message in greetings_fr:
-        await update.message.reply_text("Le bot prend actuellement en charge uniquement l'arabe. Veuillez poser votre question en arabe.")
-        return
-
-    # التحقق من التحيات الإنجليزية
-    if normalized_message in greetings_en:
-        await update.message.reply_text("The bot currently supports Arabic only. Please ask your question in Arabic.")
         return
 
     # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
