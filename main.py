@@ -5,9 +5,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 
-from langdetect import detect, DetectorFactory
-DetectorFactory.seed = 0  # تحسين استقرار الكشف عن اللغة
-
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -218,41 +215,24 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
-    
-    try:
-        # محاولة الكشف عن لغة الرسالة
-        detected_language = detect(message)
-    except Exception as e:
-        detected_language = 'unknown'
 
-    # إذا كانت اللغة غير العربية
-    if detected_language != 'ar':
-        if detected_language == 'en':
-            response = "The bot currently supports Arabic only. Please ask your question in Arabic."
-        elif detected_language == 'fr':
-            response = "Le bot prend actuellement en charge uniquement l'arabe. Veuillez poser votre question en arabe."
-        else:
-            response = "البوت يدعم اللغة العربية فقط. يرجى كتابة السؤال باللغة العربية من فضلك."
-        
-        await update.message.reply_text(response)
-        return
-
-    # متابعة تنفيذ باقي المعالجة للسؤال بالعربية
+    # التحقق من طول السؤال
     word_count = len(message.split())
-    if word_count > 5:
+    if word_count > 5:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
-        return
+        return  # التوقف عن تنفيذ باقي الكود
 
     log_question(message)
+
+    # تطبيع النص
     normalized_message = normalize_text(message)
 
+    # جلب البيانات من Firebase
     greetings = get_greetings()
+    greetings_fr = greetings.get('greetings_fr', [])
+    greetings_en = greetings.get('greetings_en', [])
+    greetings_ar = greetings.get('greetings', [])
     faqs = get_faqs()
-
-    # التحقق من التحيات
-    if normalized_message in greetings:
-        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
-        return
 
     # التحقق من الأسئلة المتكررة
     for faq_question, faq_answer in faqs.items():
@@ -260,6 +240,22 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(faq_answer)
             return
 
+    # التحقق من التحيات العربية
+    if normalized_message in greetings_ar:
+        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
+        return
+
+    # التحقق من التحيات الفرنسية
+    if normalized_message in greetings_fr:
+        await update.message.reply_text("Le bot prend actuellement en charge uniquement l'arabe. Veuillez poser votre question en arabe.")
+        return
+
+    # التحقق من التحيات الإنجليزية
+    if normalized_message in greetings_en:
+        await update.message.reply_text("The bot currently supports Arabic only. Please ask your question in Arabic.")
+        return
+
+    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
     question = message
     context.user_data['current_question'] = question
 
