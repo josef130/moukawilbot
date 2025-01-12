@@ -45,14 +45,23 @@ def normalize_text(text):
     return text.strip()
 
 # تسجيل الإحصائيات
-def log_question(question):
+def log_question(question, source):
     ref = db.reference('logged_questions')
     normalized_question = normalize_text(question)
-    question_data = ref.child(normalized_question).get() or {'count': 0}
+    question_data = ref.child(normalized_question).get() or {'count': 0, 'firebase_number': 0, 'google_number': 0}
+
+    # تحديث العدادات بناءً على المصدر (Firebase أو Google)
+    if source == 'firebase':
+        question_data['firebase_number'] += 1
+    elif source == 'google':
+        question_data['google_number'] += 1
+
+    # زيادة العدد الكلي
     question_data['count'] += 1
+    
     ref.child(normalized_question).set(question_data)
 
-    # تحديث قائمة الأسئلة الأكثر شيوعًا
+    # تحديث قائمة الأسئلة الأكثر شيوعًا (اختياري)
     popular_questions[normalized_question] = question_data['count']
 
 def update_section_usage(section):
@@ -184,13 +193,15 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
-    log_question(query)  # تسجيل السؤال
+    log_question(query, 'firebase')  # تسجيل السؤال في Firebase أولاً
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
 
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
+            # عندما يكون هناك نتائج من جوجل، تسجيل هذه العملية في Firebase أيضًا
+            log_question(query, 'google')  # تسجيل البحث في جوجل
             return [
                 {
                     'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
@@ -208,8 +219,8 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     logged_questions = ref.get() or {}
     message = "الأسئلة المسجلة:\n"
     for question, data in logged_questions.items():
-        message += f"{question}: {data['count']} مرة\n"
-    await update.message.reply_text(message)   
+        message += f"{question}: {data['count']} مرة - تم البحث عنها في Firebase: {data['firebase_number']} مرة - تم البحث عنها في Google: {data['google_number']} مرة\n"
+    await update.message.reply_text(message)
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
