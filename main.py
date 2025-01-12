@@ -193,15 +193,13 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
-    log_question(query, 'firebase')  # تسجيل السؤال في Firebase أولاً
+    log_question(query)  # تسجيل السؤال
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
 
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
-            # عندما يكون هناك نتائج من جوجل، تسجيل هذه العملية في Firebase أيضًا
-            log_question(query, 'google')  # تسجيل البحث في جوجل
             return [
                 {
                     'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
