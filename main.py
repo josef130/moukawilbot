@@ -218,7 +218,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # التحقق من طول السؤال
     word_count = len(message.split())
-    if word_count > 5:  # التحقق إذا كان السؤال طويلًا جدًا
+    if word_count > 6:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return  # التوقف عن تنفيذ باقي الكود
 
