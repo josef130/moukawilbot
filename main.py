@@ -299,11 +299,28 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-    elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
-        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
-        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
 
+    elif query.data == 'support':  # التعامل مع خيار "استشارة خبير"
+        # قائمة الخبراء من Firebase
+        ref = db.reference('experts')
+        experts = ref.get() or {}
+
+        if not experts:
+            await query.message.reply_text("لم يتم العثور على خبراء متاحين حاليًا.")
+            return
+
+        # إنشاء قائمة الأزرار بناءً على خبراء فعالين فقط
+        buttons = [
+            [InlineKeyboardButton(expert['name'], url=expert['telegram_link'])]
+            for key, expert in experts.items() if expert.get('visible', False)
+        ]
+
+        if not buttons:
+            await query.message.reply_text("لا توجد خبراء متاحين حاليًا للتواصل.")
+            return
+
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await query.message.reply_text("اختر الخبير الذي تريد التواصل معه:", reply_markup=reply_markup)
 
 
     elif query.data in category_mapping:  # البحث في قسم محدد
@@ -418,6 +435,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.delete()
         # إرسال رسالة شكر
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+
+# إعداد الخبراء الافتراضيين في Firebase (قم بتنفيذ هذا الجزء مرة واحدة لتثبيت الإعدادات في Firebase)
+def setup_experts():
+    ref = db.reference('experts')
+    ref.set({
+        "expert1": {"name": "خبير أول", "telegram_link": "https://t.me/patchikaofficiel", "visible": True},
+        "expert2": {"name": "خبير ثاني", "telegram_link": "https://t.me/Madaradz", "visible": True},
+        "expert3": {"name": "خبير ثالث", "telegram_link": "https://t.me/expert3", "visible": False},
+        "expert4": {"name": "خبير رابع", "telegram_link": "https://t.me/expert4", "visible": True},
+    })        
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
