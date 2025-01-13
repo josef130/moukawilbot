@@ -285,6 +285,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.message.reply_text("تعذر العثور على المعلومات الخاصة بقسم 'من نحن'.")
 
+
     elif query.data == 'category11':  # التعامل مع زر "اتصل بنا"
         buttons = [
             [
@@ -298,38 +299,12 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-    elif query.data == 'support':  # التعامل مع خيار "استشارة خبير"
-        # قائمة الخبراء من Firebase
-        ref = db.reference('experts')
-        experts = ref.get() or {}
+    elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
+        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
+        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
+        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
 
-        if not experts:
-            await query.message.reply_text("لم يتم العثور على خبراء متاحين حاليًا.")
-            return
 
-        for key, expert in experts.items():
-            if expert.get('visible', False):
-                profile_text = f"""
-<b>👤 {expert['name']}</b>
-———————————————
-📝 <i>{expert['description']}</i>
-                
-<a href='{expert['telegram_link']}'><b>🔗 Send Message</b></a>
-                """
-
-                if 'photo_url' in expert and expert['photo_url']:
-                    try:
-                        await query.message.bot.send_photo(
-                            chat_id=query.message.chat_id,
-                            photo=expert['photo_url'],
-                            caption=profile_text,
-                            parse_mode='HTML'
-                        )
-                    except Exception as e:
-                        print(f"خطأ في إرسال صورة الخبير: {e}")
-                        await query.message.reply_text(profile_text, parse_mode='HTML')
-                else:
-                    await query.message.reply_text(profile_text, parse_mode='HTML')
 
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
@@ -395,15 +370,54 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
-# إعداد الخبراء الافتراضيين في Firebase (قم بتنفيذ هذا الجزء مرة واحدة لتثبيت الإعدادات في Firebase)
-def setup_experts():
-    ref = db.reference('experts')
-    ref.set({
-        "expert1": {"name": "خبير أول", "telegram_link": "https://t.me/patchikaofficiel", "visible": True},
-        "expert2": {"name": "خبير ثاني", "telegram_link": "https://t.me/Madaradz", "visible": True},
-        "expert3": {"name": "خبير ثالث", "telegram_link": "https://t.me/patchikaofficiel", "visible":True},
-        "expert4": {"name": "خبير رابع", "telegram_link": "https://t.me/Madaradz", "visible": True},
-    })        
+    elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
+        results = context.user_data.get('results', [])
+        result_index = context.user_data.get('result_index', 0)
+
+        # تحديث المؤشر للانتقال إلى الإجابة التالية
+        result_index += 1
+
+        if results and result_index < len(results):
+            context.user_data['result_index'] = result_index
+             # عرض الإجابة التالية
+            await query.edit_message_text("جاري البحث...")  # تعديل الرسالة هنا
+            await display_answer(update, context, results[result_index])
+        else:
+             # إذا لم توجد إجابة أخرى
+            await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")  # حذف الرسالة السابقة
+
+    elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
+        google_results = context.user_data.get('google_results', [])
+        google_index = context.user_data.get('google_index', 0) + 1
+
+        if google_index < len(google_results):
+            context.user_data['google_index'] = google_index
+
+            # عرض رسالة "جاري البحث" مؤقتًا
+            await query.message.reply_text("جاري البحث...")
+
+            # حذف الرسالة التي تحتوي على أزرار التفاعل
+            await query.message.delete()
+
+            await display_google_answer(update, context, google_results[google_index])
+        
+        else:
+            # حذف الرسالة التي تحتوي على أزرار التفاعل
+            await query.message.delete()
+
+            await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
+
+    if query.data == 'end':  # إنهاء الإجابة
+        # حذف الرسالة التي تحتوي على أزرار التفاعل
+        await query.message.delete()
+        # إرسال رسالة شكر
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+    
+    elif query.data == 'google_end':  # إنهاء البحث في Google
+        # حذف الرسالة التي تحتوي على أزرار التفاعل
+        await query.message.delete()
+        # إرسال رسالة شكر
+        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
