@@ -314,7 +314,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 ———————————————
 📝 <i>{expert['description']}</i>
                 
-<a href='{expert['telegram_link']}'><b>🔗 Send Message</b></a>
+<a href='{expert['telegram_link']}'></a>
                 """
 
                 if 'photo_url' in expert and expert['photo_url']:
