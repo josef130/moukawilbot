@@ -323,11 +323,9 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup = InlineKeyboardMarkup(keyboard)
 
                 if photo_url:
-                    # تصميم الرسالة بتنسيق أفقي (صورة على اليمين والنص على اليسار)
-                    text = f"""
-<b>👤 {name}</b>
+                    # تصميم الرسالة بتنسيق قريب من الشكل الأفقي
+                    text = f"""<b>👤 {name}</b>
 <i>{description}</i>
-
 """
                     await context.bot.send_photo(
                         chat_id=query.message.chat_id,
@@ -338,8 +336,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     )
                 else:
                     # إرسال الرسالة بدون صورة إذا لم تكن متوفرة
-                    text = f"""
-<b>👤 {name}</b>
+                    text = f"""<b>👤 {name}</b>
 <i>{description}</i>
 """
                     await query.message.reply_text(
@@ -349,6 +346,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     )
         else:
             await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+
 
 
 
