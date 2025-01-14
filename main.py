@@ -5,10 +5,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 
-from PIL import Image, ImageDraw, ImageFont
-import requests
-from io import BytesIO
-
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -303,80 +299,48 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-
-
-
-
-
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
     # جلب بيانات المستشارين من Firebase
         ref = db.reference('experts')
         experts_data = ref.get()
 
-    if experts_data:
-        for expert_id, expert_info in experts_data.items():
-            if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
-                name = expert_info.get("name", "خبير")
-                telegram_link = expert_info.get("telegram_link", "#")
-                description = expert_info.get("description", "بدون وصف")
-                photo_url = expert_info.get("photo_url", None)
+        if experts_data:
+            for expert_id, expert_info in experts_data.items():
+                if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
+                    name = expert_info.get("name", "خبير")
+                    telegram_link = expert_info.get("telegram_link", "#")
+                    description = expert_info.get("description", "بدون وصف")
+                    photo_url = expert_info.get("photo_url", None)
 
-                # إعداد أزرار Inline
-                keyboard = [
-                    [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
-                ]
-                reply_markup = InlineKeyboardMarkup(keyboard)
-
-                # معالجة الصورة والنصوص
                 if photo_url:
-                    # تحميل الصورة من الرابط
-                    response = requests.get(photo_url)
-                    photo = Image.open(BytesIO(response.content)).resize((100, 100)).convert("RGB")  # تغيير الحجم للصورة
+                    # إعداد أزرار Inline
+                    keyboard = [
+                        [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
+                    ]
+                    reply_markup = InlineKeyboardMarkup(keyboard)
 
-                    # إنشاء بطاقة جديدة
-                    width = 600
-                    height = 120
-                    background = Image.new("RGB", (width, height), (40, 50, 60))  # خلفية احترافية
-                    draw = ImageDraw.Draw(background)
-
-                    # إضافة الصورة (على اليمين)
-                    background.paste(photo, (width - 120, 10))  # تثبيت الصورة في الجانب الأيمن
-
-                    # إضافة النصوص (على اليسار)
-                    font_title = ImageFont.truetype("arial.ttf", 20)  # استخدم خطاً يدعم العربية
-                    font_desc = ImageFont.truetype("arial.ttf", 16)
-                    draw.text((20, 20), f"👤 {name}", fill="white", font=font_title)
-                    draw.text((20, 60), description, fill="white", font=font_desc)
-
-                    # حفظ الصورة النهائية في ذاكرة مؤقتة
-                    output = BytesIO()
-                    background.save(output, format="JPEG")
-                    output.seek(0)
-
-                    # إرسال الصورة
+                    # إرسال الرسالة مع الصورة
                     await context.bot.send_photo(
                         chat_id=query.message.chat_id,
-                        photo=output,
-                        caption="📌 معلومات الخبير",
+                        photo=photo_url,
+                        caption=f"👤 <b>{name}</b>\n{description}",
+                        parse_mode='HTML',
                         reply_markup=reply_markup
                     )
                 else:
-                    # إرسال النص فقط بدون صورة
-                    text = f"""👤 <b>{name}</b>\n<i>{description}</i>"""
+                    # إرسال الرسالة بدون صورة إذا لم تكن متوفرة
+                    keyboard = [
+                        [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
+                    ]
+                    reply_markup = InlineKeyboardMarkup(keyboard)
+
                     await query.message.reply_text(
-                        text,
+                        f"👤 <b>{name}</b>\n{description}",
                         parse_mode='HTML',
                         reply_markup=reply_markup
                     )
         else:
             await query.message.reply_text("تعذر جلب قائمة المستشارين.")
-
-
-
-
-
-
-
 
 
 
