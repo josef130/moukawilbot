@@ -300,11 +300,28 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
-        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
-        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
+            # استرجاع بيانات المستشارين من Firebase
+        ref = db.reference('experts')
+        experts = ref.get() or []
 
+        # إذا لم يتم إعداد مستشارين
+        if not experts:
+            await query.message.reply_text("عذرًا، لا يوجد مستشارون متاحون في الوقت الحالي.")
+            return
 
+        # إعداد الأزرار الخاصة بالمستشارين المتاحين
+        buttons = [
+            [InlineKeyboardButton(expert['name'], url=f"https://t.me/{expert['username']}")]
+            for expert in experts if expert.get('visible', True)  # فقط المرئيين
+        ]
+
+        if not buttons:  # إذا تم إخفاء جميع المستشارين
+            await query.message.reply_text("عذرًا، لا يوجد مستشارون متاحون حاليًا.")
+            return
+
+            reply_markup = InlineKeyboardMarkup(buttons)
+            note = "\n\nملاحظة: التواصل مع المستشارين خدمة مدفوعة (1000 دج / الساعة)."
+        await query.message.reply_text("اختر أحد المستشارين للتواصل:", reply_markup=reply_markup)
 
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
