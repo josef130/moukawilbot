@@ -299,47 +299,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-
-
-
-
-    elif query.data == 'support':  # التعامل مع خيار "استشارة خبير"
-        # قائمة الخبراء من Firebase
-        ref = db.reference('experts')
-        experts = ref.get() or {}
-
-        if not experts:
-           await query.message.reply_text("لم يتم العثور على خبراء متاحين حاليًا.")
-           return
-
-        for key, expert in experts.items():
-           if expert.get('visible', False):
-               profile_text = f"""
-<b>👤 {expert['name']}</b>
-———————————————
-📝 <i>{expert['description']}</i>
-
-👉 للتواصل مع الخبير، اضغط هنا: 
-<a href='https://t.me/{expert['telegram_link']}'>مراسلة عبر تليجرام</a>
-            """
-
-        if 'photo_url' in expert and expert['photo_url']:
-                try:
-                    await query.message.bot.send_photo(
-                        chat_id=query.message.chat_id,
-                        photo=expert['photo_url'],
-                        caption=profile_text,
-                        parse_mode='HTML'
-                    )
-                except Exception as e:
-                    print(f"خطأ في إرسال صورة الخبير: {e}")
-                    await query.message.reply_text(profile_text, parse_mode='HTML')
-        else:
-                await query.message.reply_text(profile_text, parse_mode='HTML')
- 
-  
-
-
+    elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
+        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
+        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
+        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
 
 
 
