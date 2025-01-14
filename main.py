@@ -303,12 +303,12 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
  
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
     # جلب بيانات المستشارين من Firebase
-        ref = db.reference('experts')
-        experts_data = ref.get()
+      ref = db.reference('experts')
+      experts_data = ref.get()
 
-        if experts_data:
-          has_experts = False  # متغير لتعقب ما إذا كان هناك مستشارون مرئيون
-          for expert_id, expert_info in experts_data.items():
+      if experts_data:
+        has_experts = False  # متغير لتعقب ما إذا كان هناك مستشارون مرئيون
+        for expert_id, expert_info in experts_data.items():
             if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
                 has_experts = True
                 name = expert_info.get("name", "خبير")
@@ -343,13 +343,14 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         parse_mode='HTML',
                         reply_markup=reply_markup
                     )
-
-            if not has_experts:
-            # عرض الرسالة في حال عدم وجود مستشارين مرئيين
-                await query.message.reply_text("لا يوجد مستشارون مرئيون في الوقت الحالي.")
-        else:
-        # عرض الرسالة إذا لم يتم جلب بيانات من Firebase
+        
+        # إرسال رسالة إذا لم يكن هناك مستشارون مرئيون
+        if not has_experts:
+            await query.message.reply_text("لا يوجد مستشارون مرئيون في الوقت الحالي.")
+      else:
+        # إرسال رسالة عند تعذر جلب البيانات من Firebase
           await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+ 
 
 
 
