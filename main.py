@@ -304,7 +304,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
     elif query.data == 'support':  # التعامل مع خيار "استشارة خبير"
-         # قائمة الخبراء من Firebase
+        # قائمة الخبراء من Firebase
         ref = db.reference('experts')
         experts = ref.get() or {}
 
@@ -314,13 +314,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         for key, expert in experts.items():
            if expert.get('visible', False):
-            profile_text = f"""
+               profile_text = f"""
 <b>👤 {expert['name']}</b>
 ———————————————
 📝 <i>{expert['description']}</i>
+
+👉 للتواصل مع الخبير، اضغط هنا: 
+<a href='https://t.me/{expert['telegram_link']}'>مراسلة عبر تليجرام</a>
             """
 
-            if 'photo_url' in expert and expert['photo_url']:
+        if 'photo_url' in expert and expert['photo_url']:
                 try:
                     await query.message.bot.send_photo(
                         chat_id=query.message.chat_id,
@@ -331,8 +334,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 except Exception as e:
                     print(f"خطأ في إرسال صورة الخبير: {e}")
                     await query.message.reply_text(profile_text, parse_mode='HTML')
-            else:
+        else:
                 await query.message.reply_text(profile_text, parse_mode='HTML')
+ 
+  
 
 
 
