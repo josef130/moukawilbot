@@ -339,7 +339,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
-
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
         update_section_usage(selected_category)  # تسجيل استخدام القسم
