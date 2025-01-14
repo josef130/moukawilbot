@@ -299,11 +299,26 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-    elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
-        telegram_link = "https://t.me/patchikaofficiel"  # استبدل بـ اسم المستخدم في تيليجرام
-        note = "\n\nملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text(f"للتواصل المباشر مع خبير، يمكنك ارسال رسالة على حسابنا على تيليجرام: {telegram_link}{note}")  
+    elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
+        # جلب بيانات المستشارين من Firebase
+        ref = db.reference('experts')
+        experts_data = ref.get()
 
+        if experts_data:
+            for expert_id, expert_info in experts_data.items():
+                if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
+                    name = expert_info.get("name", "خبير")
+                    telegram_link = expert_info.get("telegram_link", "#")
+                    description = expert_info.get("description", "بدون وصف")
+
+                    # إعداد الرسالة
+                    expert_message = f"👤 <b>{name}</b>\n{description}\n\n<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
+                    
+                    # إرسال الرسالة بدون صورة
+                    await query.message.reply_text(expert_message, parse_mode='HTML')
+
+        else:
+            await query.message.reply_text("تعذر جلب قائمة المستشارين.") 
 
 
     elif query.data in category_mapping:  # البحث في قسم محدد
