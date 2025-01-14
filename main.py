@@ -300,7 +300,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع الدعم"
-            # استرجاع بيانات المستشارين من Firebase
+        # استرجاع بيانات المستشارين من Firebase
         ref = db.reference('experts')
         experts = ref.get() or []
 
@@ -309,19 +309,21 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_text("عذرًا، لا يوجد مستشارون متاحون في الوقت الحالي.")
             return
 
-        # إعداد الأزرار الخاصة بالمستشارين المتاحين
+         # إعداد الأزرار الخاصة بالمستشارين المتاحين
         buttons = [
-            [InlineKeyboardButton(expert['name'], url=f"https://t.me/{expert['username']}")]
-            for expert in experts if expert.get('visible', True)  # فقط المرئيين
+             [InlineKeyboardButton(expert['name'], url=f"https://t.me/{expert['username']}")]
+             for expert in experts if expert.get('visible', True)  # فقط المرئيين
         ]
 
         if not buttons:  # إذا تم إخفاء جميع المستشارين
-            await query.message.reply_text("عذرًا، لا يوجد مستشارون متاحون حاليًا.")
-            return
+           await query.message.reply_text("عذرًا، لا يوجد مستشارون متاحون حاليًا.")
+        return
 
-            reply_markup = InlineKeyboardMarkup(buttons)
-            note = "\n\nملاحظة: التواصل مع المستشارين خدمة مدفوعة (1000 دج / الساعة)."
-        await query.message.reply_text("اختر أحد المستشارين للتواصل:", reply_markup=reply_markup)
+        # إنشاء الأزرار والرد على المستخدم
+        reply_markup = InlineKeyboardMarkup(buttons)
+        note = "\n\nملاحظة: التواصل مع المستشارين خدمة مدفوعة (1000 دج / الساعة)."
+        await query.message.reply_text("اختر أحد المستشارين للتواصل:" + note, reply_markup=reply_markup)
+
 
     elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
