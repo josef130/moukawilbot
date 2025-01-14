@@ -306,7 +306,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
       ref = db.reference('experts')
       experts_data = ref.get()
 
-    if experts_data:
+      if experts_data:
         has_experts = False  # متغير لتعقب ما إذا كان هناك مستشارون مرئيون
         for expert_id, expert_info in experts_data.items():
             if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
@@ -315,16 +315,15 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 telegram_link = expert_info.get("telegram_link", "#")
                 description = expert_info.get("description", "بدون وصف")
                 photo_url = expert_info.get("photo_url", None)
-                expert_telegram_id = expert_info.get("telegram_id", None)  # معرف الخبير في تلغرام
 
-                # إعداد أزرار Inline
-                keyboard = [
-                    [InlineKeyboardButton("📩 إرسال رسالة", callback_data=f"send_message_to_{expert_id}")]
-                ]
-                reply_markup = InlineKeyboardMarkup(keyboard)
-
-                # إرسال الرسالة مع الصورة أو بدونها
                 if photo_url:
+                    # إعداد أزرار Inline
+                    keyboard = [
+                        [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
+                    ]
+                    reply_markup = InlineKeyboardMarkup(keyboard)
+
+                    # إرسال الرسالة مع الصورة
                     await context.bot.send_photo(
                         chat_id=query.message.chat_id,
                         photo=photo_url,
@@ -333,38 +332,24 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         reply_markup=reply_markup
                     )
                 else:
+                    # إرسال الرسالة بدون صورة إذا لم تكن متوفرة
+                    keyboard = [
+                        [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
+                    ]
+                    reply_markup = InlineKeyboardMarkup(keyboard)
+
                     await query.message.reply_text(
                         f"👤 <b>{name}</b>\n{description}",
                         parse_mode='HTML',
                         reply_markup=reply_markup
                     )
-
+        
         # إرسال رسالة إذا لم يكن هناك مستشارون مرئيون
         if not has_experts:
             await query.message.reply_text("لا يوجد مستشارون مرئيون في الوقت الحالي.")
-        else:
-          await query.message.reply_text("تعذر جلب قائمة المستشارين.")
-
- 
- # التعامل مع إرسال رسالة عند النقر على الزر
-    elif query.data.startswith("send_message_to_"):
-      expert_id = query.data.replace("send_message_to_", "")  # استخراج معرف الخبير
-      ref = db.reference(f'experts/{expert_id}')
-      expert_info = ref.get()
-
-      if expert_info and expert_info.get("telegram_id"):
-            expert_telegram_id = expert_info["telegram_id"]
-          # إرسال رسالة إلى الخبير
-            await context.bot.send_message(
-            chat_id=expert_telegram_id,
-            text="السلام عليكم , أود طلب المساعدة"
-        )
-        # إبلاغ المستخدم بنجاح العملية
-            await query.message.reply_text("تم إرسال الرسالة بنجاح إلى الخبير.")
       else:
-          await query.message.reply_text("تعذر العثور على الخبير المحدد أو ليس لديه معرف تلغرام.")  
-
-
+        # إرسال رسالة عند تعذر جلب البيانات من Firebase
+          await query.message.reply_text("تعذر جلب قائمة المستشارين.")
  
 
 
