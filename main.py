@@ -300,45 +300,25 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
-       # جلب بيانات المستشارين من Firebase
-       ref = db.reference('experts')
-       experts_data = ref.get()
+        # جلب بيانات المستشارين من Firebase
+        ref = db.reference('experts')
+        experts_data = ref.get()
 
-       if experts_data:
-           for expert_id, expert_info in experts_data.items():
-               if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
-                   name = expert_info.get("name", "خبير")
-                   telegram_link = expert_info.get("telegram_link", "#")
-                   description = expert_info.get("description", "بدون وصف")
+        if experts_data:
+            for expert_id, expert_info in experts_data.items():
+                if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
+                    name = expert_info.get("name", "خبير")
+                    telegram_link = expert_info.get("telegram_link", "#")
+                    description = expert_info.get("description", "بدون وصف")
 
-                # إعداد الرسالة
-                   expert_message = (
-                    f"👤 <b>{name}</b>\n"
-                    f"{description}\n\n"
-                    f"<a href='{telegram_link}'>صفحة الحساب الشخصي</a>\n\n"
-                    f"📌 <i>ملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة).</i>"
-                )
+                    # إعداد الرسالة
+                    expert_message = f"👤 <b>{name}</b>\n{description}\n\n<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
+                    
+                    # إرسال الرسالة بدون صورة
+                    await query.message.reply_text(expert_message, parse_mode='HTML')
 
-                # إرسال الرسالة بدون صورة
-                   await query.message.reply_text(expert_message, parse_mode='HTML')
-
-                # إرسال رسالة خاصة للمستخدم عند الضغط على الروابط
-                   context.user_data['private_message_sent'] = False
-
-                # التعامل مع الضغط على الروابط
-                   async def handle_link_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
-                    if not context.user_data.get('private_message_sent', False):
-                        chat_id = update.effective_user.id  # الحصول على ID المستخدم
-                        private_message = (
-                            "📌 ملاحظة: التواصل مع الدعم المباشر خدمة مدفوعة (1000 دج / الساعة)."
-                        )
-                        await context.bot.send_message(chat_id=chat_id, text=private_message)
-                        context.user_data['private_message_sent'] = True
-
-                # تعيين معالج للضغط على الروابط
-                   context.dispatcher.add_handler(CallbackQueryHandler(handle_link_click))
-       else:
-           await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+        else:
+            await query.message.reply_text("تعذر جلب قائمة المستشارين.") 
 
 
     elif query.data in category_mapping:  # البحث في قسم محدد
