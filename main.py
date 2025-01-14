@@ -299,6 +299,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
+
+
+
+
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
     # جلب بيانات المستشارين من Firebase
         ref = db.reference('experts')
@@ -312,35 +316,41 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     description = expert_info.get("description", "بدون وصف")
                     photo_url = expert_info.get("photo_url", None)
 
-                if photo_url:
-                    # إعداد أزرار Inline
+                # إعداد أزرار Inline
                     keyboard = [
                         [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
                     ]
                     reply_markup = InlineKeyboardMarkup(keyboard)
 
-                    # إرسال الرسالة مع الصورة
+                if photo_url:
+                    # إنشاء محتوى الرسالة بتنسيق جذاب
+                    text = f"""
+<b>👤 {name}</b>
+{description}
+"""
                     await context.bot.send_photo(
                         chat_id=query.message.chat_id,
                         photo=photo_url,
-                        caption=f"👤 <b>{name}</b>\n{description}",
+                        caption=text,
                         parse_mode='HTML',
                         reply_markup=reply_markup
                     )
                 else:
                     # إرسال الرسالة بدون صورة إذا لم تكن متوفرة
-                    keyboard = [
-                        [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
-                    ]
-                    reply_markup = InlineKeyboardMarkup(keyboard)
-
+                    text = f"""
+<b>👤 {name}</b>
+{description}
+"""
                     await query.message.reply_text(
-                        f"👤 <b>{name}</b>\n{description}",
+                        text,
                         parse_mode='HTML',
                         reply_markup=reply_markup
                     )
         else:
             await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+
+
+
 
 
 
