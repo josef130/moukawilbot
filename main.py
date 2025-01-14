@@ -260,10 +260,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
-    if query.data.startswith("start_chat_with_"):
-      await start_private_chat(update, context)
-      return
-
     if query.data == 'category10':  # التعامل مع زر "من نحن"
         ref = db.reference('questions/category10/category10_question1')
         data = ref.get()
@@ -303,7 +299,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-    if query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
+    elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
         # جلب بيانات المستشارين من Firebase
         ref = db.reference('experts')
         experts_data = ref.get()
@@ -316,26 +312,13 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     description = expert_info.get("description", "بدون وصف")
 
                     # إعداد الرسالة
-                    expert_message = (
-                        f"👤 <b>{name}</b>\n"
-                        f"{description}\n\n"
-                        f"<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
-                    )
+                    expert_message = f"👤 <b>{name}</b>\n{description}\n\n<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
+                    
+                    # إرسال الرسالة بدون صورة
+                    await query.message.reply_text(expert_message, parse_mode='HTML')
 
-                    # زر "ابدأ محادثة"
-                    keyboard = [[
-                        InlineKeyboardButton("ابدأ محادثة", callback_data=f"start_chat_with_{expert_id}")
-                    ]]
-                    reply_markup = InlineKeyboardMarkup(keyboard)
-
-                    # إرسال الرسالة مع الزر
-                    await query.message.reply_text(
-                        expert_message, 
-                        parse_mode='HTML', 
-                        reply_markup=reply_markup
-                    )
         else:
-            await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+            await query.message.reply_text("تعذر جلب قائمة المستشارين.") 
 
 
     elif query.data in category_mapping:  # البحث في قسم محدد
@@ -521,38 +504,6 @@ async def send_image(message, image_url):
             await message.reply_text("تعذر تحميل الصورة.")
     except Exception as e:
         await message.reply_text(f"حدث خطأ أثناء تحميل الصورة: {e}")
-
-# التعامل مع زر "صفحة الملف الشخصي" وبدء المحادثة مع المستشار
-async def start_private_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
-
-    # الحصول على معلومات المستشار من قاعدة البيانات
-    expert_id = query.data.split("_")[-1]  # افترض أن المعرف موجود في نهاية الـ callback_data
-    ref = db.reference(f'experts/{expert_id}')
-    expert_info = ref.get()
-
-    if expert_info:
-        expert_name = expert_info.get("name", "المستشار")
-        telegram_username = expert_info.get("telegram_link", "").replace("https://t.me/", "")
-
-        if telegram_username:
-            # رسالة إلى المستخدم
-            await query.message.reply_text(
-                f"تم توجيهك إلى المستشار: {expert_name}.\n"
-                f"يمكنك الآن بدء المحادثة عبر النقر على الرابط التالي: @{telegram_username}"
-            )
-
-            # إرسال رسالة تلقائية في دردشة المستشار
-            await context.bot.send_message(
-                chat_id=f"@{telegram_username}",
-                text=f"مرحبًا {expert_name}، هناك مستخدم جديد يطلب الاستشارة. 👤\n"
-                     f"الرجاء متابعة المحادثة ومساعدته."
-            )
-        else:
-            await query.message.reply_text("عذرًا، لم نتمكن من العثور على رابط المستشار.")
-    else:
-        await query.message.reply_text("تعذر العثور على معلومات المستشار.")        
 
 # عرض الإحصائيات
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
