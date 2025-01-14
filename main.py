@@ -303,7 +303,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
-    elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
+    if query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
         # جلب بيانات المستشارين من Firebase
         ref = db.reference('experts')
         experts_data = ref.get()
@@ -316,13 +316,26 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     description = expert_info.get("description", "بدون وصف")
 
                     # إعداد الرسالة
-                    expert_message = f"👤 <b>{name}</b>\n{description}\n\n<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
-                    
-                    # إرسال الرسالة بدون صورة
-                    await query.message.reply_text(expert_message, parse_mode='HTML')
+                    expert_message = (
+                        f"👤 <b>{name}</b>\n"
+                        f"{description}\n\n"
+                        f"<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
+                    )
 
+                    # زر "ابدأ محادثة"
+                    keyboard = [[
+                        InlineKeyboardButton("ابدأ محادثة", callback_data=f"start_chat_with_{expert_id}")
+                    ]]
+                    reply_markup = InlineKeyboardMarkup(keyboard)
+
+                    # إرسال الرسالة مع الزر
+                    await query.message.reply_text(
+                        expert_message, 
+                        parse_mode='HTML', 
+                        reply_markup=reply_markup
+                    )
         else:
-            await query.message.reply_text("تعذر جلب قائمة المستشارين.") 
+            await query.message.reply_text("تعذر جلب قائمة المستشارين.")
 
 
     elif query.data in category_mapping:  # البحث في قسم محدد
