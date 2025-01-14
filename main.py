@@ -304,37 +304,36 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
     elif query.data == 'support':  # التعامل مع خيار "استشارة خبير"
-        # قائمة الخبراء من Firebase
+         # قائمة الخبراء من Firebase
         ref = db.reference('experts')
         experts = ref.get() or {}
 
         if not experts:
-            await query.message.reply_text("لم يتم العثور على خبراء متاحين حاليًا.")
-            return
+           await query.message.reply_text("لم يتم العثور على خبراء متاحين حاليًا.")
+           return
 
         for key, expert in experts.items():
-            if expert.get('visible', False):
-                profile_text = f"""
+           if expert.get('visible', False):
+            profile_text = f"""
 <b>👤 {expert['name']}</b>
 ———————————————
 📝 <i>{expert['description']}</i>
-                
-<a href='{expert['telegram_link']}'>{expert['telegram_link']}</a>
-                """
+            """
 
-                if 'photo_url' in expert and expert['photo_url']:
-                    try:
-                        await query.message.bot.send_photo(
-                            chat_id=query.message.chat_id,
-                            photo=expert['photo_url'],
-                            caption=profile_text,
-                            parse_mode='HTML'
-                        )
-                    except Exception as e:
-                        print(f"خطأ في إرسال صورة الخبير: {e}")
-                        await query.message.reply_text(profile_text, parse_mode='HTML')
-                else:
+            if 'photo_url' in expert and expert['photo_url']:
+                try:
+                    await query.message.bot.send_photo(
+                        chat_id=query.message.chat_id,
+                        photo=expert['photo_url'],
+                        caption=profile_text,
+                        parse_mode='HTML'
+                    )
+                except Exception as e:
+                    print(f"خطأ في إرسال صورة الخبير: {e}")
                     await query.message.reply_text(profile_text, parse_mode='HTML')
+            else:
+                await query.message.reply_text(profile_text, parse_mode='HTML')
+
 
 
 
