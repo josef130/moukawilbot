@@ -306,9 +306,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ref = db.reference('experts')
         experts_data = ref.get()
 
-    if experts_data:
-        for expert_id, expert_info in experts_data.items():
+        if experts_data:
+          has_experts = False  # متغير لتعقب ما إذا كان هناك مستشارون مرئيون
+          for expert_id, expert_info in experts_data.items():
             if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
+                has_experts = True
                 name = expert_info.get("name", "خبير")
                 telegram_link = expert_info.get("telegram_link", "#")
                 description = expert_info.get("description", "بدون وصف")
@@ -341,8 +343,14 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         parse_mode='HTML',
                         reply_markup=reply_markup
                     )
+
+            if not has_experts:
+            # عرض الرسالة في حال عدم وجود مستشارين مرئيين
+                await query.message.reply_text("لا يوجد مستشارون مرئيون في الوقت الحالي.")
         else:
-            await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+        # عرض الرسالة إذا لم يتم جلب بيانات من Firebase
+          await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+
 
 
 
