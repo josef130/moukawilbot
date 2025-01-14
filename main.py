@@ -308,25 +308,26 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ref = db.reference('experts')
         experts_data = ref.get()
 
-        if experts_data:
-            for expert_id, expert_info in experts_data.items():
-                if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
-                    name = expert_info.get("name", "خبير")
-                    telegram_link = expert_info.get("telegram_link", "#")
-                    description = expert_info.get("description", "بدون وصف")
-                    photo_url = expert_info.get("photo_url", None)
+    if experts_data:
+        for expert_id, expert_info in experts_data.items():
+            if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
+                name = expert_info.get("name", "خبير")
+                telegram_link = expert_info.get("telegram_link", "#")
+                description = expert_info.get("description", "بدون وصف")
+                photo_url = expert_info.get("photo_url", None)
 
                 # إعداد أزرار Inline
-                    keyboard = [
-                        [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
-                    ]
-                    reply_markup = InlineKeyboardMarkup(keyboard)
+                keyboard = [
+                    [InlineKeyboardButton("📩 إرسال رسالة", url=telegram_link)]
+                ]
+                reply_markup = InlineKeyboardMarkup(keyboard)
 
                 if photo_url:
-                    # إنشاء محتوى الرسالة بتنسيق جذاب
+                    # تصميم الرسالة بتنسيق أفقي (صورة على اليمين والنص على اليسار)
                     text = f"""
 <b>👤 {name}</b>
-{description}
+<i>{description}</i>
+
 """
                     await context.bot.send_photo(
                         chat_id=query.message.chat_id,
@@ -339,7 +340,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     # إرسال الرسالة بدون صورة إذا لم تكن متوفرة
                     text = f"""
 <b>👤 {name}</b>
-{description}
+<i>{description}</i>
 """
                     await query.message.reply_text(
                         text,
@@ -348,6 +349,8 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     )
         else:
             await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+
+
 
 
 
