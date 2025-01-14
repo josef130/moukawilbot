@@ -260,6 +260,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
+    if query.data.startswith("start_chat_with_"):
+      await start_private_chat(update, context)
+      return
+
     if query.data == 'category10':  # التعامل مع زر "من نحن"
         ref = db.reference('questions/category10/category10_question1')
         data = ref.get()
@@ -504,6 +508,38 @@ async def send_image(message, image_url):
             await message.reply_text("تعذر تحميل الصورة.")
     except Exception as e:
         await message.reply_text(f"حدث خطأ أثناء تحميل الصورة: {e}")
+
+# التعامل مع زر "صفحة الملف الشخصي" وبدء المحادثة مع المستشار
+async def start_private_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    # الحصول على معلومات المستشار من قاعدة البيانات
+    expert_id = query.data.split("_")[-1]  # افترض أن المعرف موجود في نهاية الـ callback_data
+    ref = db.reference(f'experts/{expert_id}')
+    expert_info = ref.get()
+
+    if expert_info:
+        expert_name = expert_info.get("name", "المستشار")
+        telegram_username = expert_info.get("telegram_link", "").replace("https://t.me/", "")
+
+        if telegram_username:
+            # رسالة إلى المستخدم
+            await query.message.reply_text(
+                f"تم توجيهك إلى المستشار: {expert_name}.\n"
+                f"يمكنك الآن بدء المحادثة عبر النقر على الرابط التالي: @{telegram_username}"
+            )
+
+            # إرسال رسالة تلقائية في دردشة المستشار
+            await context.bot.send_message(
+                chat_id=f"@{telegram_username}",
+                text=f"مرحبًا {expert_name}، هناك مستخدم جديد يطلب الاستشارة. 👤\n"
+                     f"الرجاء متابعة المحادثة ومساعدته."
+            )
+        else:
+            await query.message.reply_text("عذرًا، لم نتمكن من العثور على رابط المستشار.")
+    else:
+        await query.message.reply_text("تعذر العثور على معلومات المستشار.")        
 
 # عرض الإحصائيات
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
