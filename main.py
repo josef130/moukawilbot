@@ -5,6 +5,10 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 
+from PIL import Image, ImageDraw, ImageFont
+import requests
+from io import BytesIO
+
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -303,6 +307,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
     # جلب بيانات المستشارين من Firebase
         ref = db.reference('experts')
@@ -322,23 +327,42 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ]
                 reply_markup = InlineKeyboardMarkup(keyboard)
 
+                # معالجة الصورة والنصوص
                 if photo_url:
-                    # تصميم النص ليحاكي الشكل الأفقي
-                    text = f"""<b>👤 {name}</b>
-<i>{description}</i>
-"""
+                    # تحميل الصورة من الرابط
+                    response = requests.get(photo_url)
+                    photo = Image.open(BytesIO(response.content)).resize((100, 100)).convert("RGB")  # تغيير الحجم للصورة
+
+                    # إنشاء بطاقة جديدة
+                    width = 600
+                    height = 120
+                    background = Image.new("RGB", (width, height), (40, 50, 60))  # خلفية احترافية
+                    draw = ImageDraw.Draw(background)
+
+                    # إضافة الصورة (على اليمين)
+                    background.paste(photo, (width - 120, 10))  # تثبيت الصورة في الجانب الأيمن
+
+                    # إضافة النصوص (على اليسار)
+                    font_title = ImageFont.truetype("arial.ttf", 20)  # استخدم خطاً يدعم العربية
+                    font_desc = ImageFont.truetype("arial.ttf", 16)
+                    draw.text((20, 20), f"👤 {name}", fill="white", font=font_title)
+                    draw.text((20, 60), description, fill="white", font=font_desc)
+
+                    # حفظ الصورة النهائية في ذاكرة مؤقتة
+                    output = BytesIO()
+                    background.save(output, format="JPEG")
+                    output.seek(0)
+
+                    # إرسال الصورة
                     await context.bot.send_photo(
                         chat_id=query.message.chat_id,
-                        photo=photo_url,
-                        caption=text,
-                        parse_mode='HTML',
+                        photo=output,
+                        caption="📌 معلومات الخبير",
                         reply_markup=reply_markup
                     )
                 else:
-                    # إذا لم تكن هناك صورة
-                    text = f"""<b>👤 {name}</b>
-<i>{description}</i>
-"""
+                    # إرسال النص فقط بدون صورة
+                    text = f"""👤 <b>{name}</b>\n<i>{description}</i>"""
                     await query.message.reply_text(
                         text,
                         parse_mode='HTML',
@@ -346,6 +370,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     )
         else:
             await query.message.reply_text("تعذر جلب قائمة المستشارين.")
+
 
 
 
