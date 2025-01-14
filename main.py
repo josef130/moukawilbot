@@ -300,7 +300,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
     elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
-    # جلب بيانات المستشارين من Firebase
+        # جلب بيانات المستشارين من Firebase
         ref = db.reference('experts')
         experts_data = ref.get()
 
@@ -310,49 +310,15 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     name = expert_info.get("name", "خبير")
                     telegram_link = expert_info.get("telegram_link", "#")
                     description = expert_info.get("description", "بدون وصف")
-                    photo_url = expert_info.get("photo_url", "")  # رابط الصورة الشخصية
 
-                # تصحيح رابط التليجرام
-                if not telegram_link.startswith("https://t.me/"):
-                    telegram_link = f"https://t.me/{telegram_link}"
+                    # إعداد الرسالة
+                    expert_message = f"👤 <b>{name}</b>\n{description}\n\n<a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
+                    
+                    # إرسال الرسالة بدون صورة
+                    await query.message.reply_text(expert_message, parse_mode='HTML')
 
-                # إعداد الأزرار
-                buttons = [
-                    [
-                        InlineKeyboardButton("💬 أرسل رسالة", url=f"{telegram_link}?start=auto_message")
-                    ]
-                ]
-                reply_markup = InlineKeyboardMarkup(buttons)
-
-                # إرسال البطاقة الشخصية
-                if photo_url:
-                    # إرسال البطاقة مع صورة
-                    await bot.send_photo(
-                        chat_id=query.message.chat.id,
-                        photo=photo_url,
-                        caption=(
-                            f"👤 <b>{name}</b>\n"
-                            f"📋 {description}\n\n"
-                            f"🔗 <a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
-                        ),
-                        parse_mode='HTML',
-                        reply_markup=reply_markup
-                    )
-                else:
-                    # إرسال البطاقة بدون صورة
-                    await query.message.reply_text(
-                        text=(
-                            f"👤 <b>{name}</b>\n"
-                            f"📋 {description}\n\n"
-                            f"🔗 <a href='{telegram_link}'>صفحة الحساب الشخصي</a>"
-                        ),
-                        parse_mode='HTML',
-                        reply_markup=reply_markup
-                    )
         else:
-            await query.message.reply_text("تعذر جلب قائمة المستشارين.")
-
-
+            await query.message.reply_text("تعذر جلب قائمة المستشارين.") 
 
 
     elif query.data in category_mapping:  # البحث في قسم محدد
