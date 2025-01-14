@@ -323,7 +323,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup = InlineKeyboardMarkup(keyboard)
 
                 if photo_url:
-                    # تصميم الرسالة بتنسيق قريب من الشكل الأفقي
+                    # تصميم النص ليحاكي الشكل الأفقي
                     text = f"""<b>👤 {name}</b>
 <i>{description}</i>
 """
@@ -335,7 +335,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         reply_markup=reply_markup
                     )
                 else:
-                    # إرسال الرسالة بدون صورة إذا لم تكن متوفرة
+                    # إذا لم تكن هناك صورة
                     text = f"""<b>👤 {name}</b>
 <i>{description}</i>
 """
