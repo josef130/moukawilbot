@@ -213,6 +213,15 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        # إزالة رسالة "هل هذه الإجابة مفيدة؟" إذا كانت موجودة
+    previous_message_id = context.user_data.get('feedback_message_id')
+    if previous_message_id:
+        try:
+            await context.bot.delete_message(chat_id=update.message.chat_id, message_id=previous_message_id)
+        except Exception as e:
+            print(f"Failed to delete message: {e}")
+        context.user_data['feedback_message_id'] = None
+
     await log_user(update)
     message = update.message.text.strip()
 
@@ -494,29 +503,37 @@ def split_message(message, max_length=4096):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    global total_answers  # استخدم المتغير العام
-    increment_answer_count()  # زيادة عدد الإجابات المقدمة
+    global total_answers  # استخدام المتغير العام لتعقب عدد الإجابات
+    increment_answer_count()  # زيادة عداد الإجابات
 
+    # الحصول على السؤال الأصلي
     original_question = result.get('question', 'السؤال غير متوفر')
 
+    # تحضير الرد الأساسي مع معلومات الإجابة
     reply = (
         f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
         f"القسم: {result['category']}"
     )
-    if result['source_link']:
+
+    # إضافة روابط المصادر إذا كانت موجودة
+    if result.get('source_link'):
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
-    if result['video_url']:
+    if result.get('video_url'):
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
+    # تقسيم الرسالة الطويلة إلى أجزاء مناسبة
     parts = split_message(reply, 1000)
 
     for part in parts:
+        # إرسال كل جزء من الرسالة
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
 
-    if result['image_url']:
+    # إرسال الصورة إذا كانت موجودة
+    if result.get('image_url'):
         await send_image(update.callback_query.message, result['image_url'])
 
+    # إنشاء أزرار للتفاعل مع الإجابة
     buttons = [
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
@@ -524,7 +541,10 @@ async def display_answer(update, context, result):
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
+
+    # إرسال رسالة لطلب التفاعل مع الإجابة
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
 
 # إرسال الصور
 async def send_image(message, image_url):
