@@ -494,37 +494,29 @@ def split_message(message, max_length=4096):
 
 # عرض الإجابة
 async def display_answer(update, context, result):
-    global total_answers  # استخدام المتغير العام لتعقب عدد الإجابات
-    increment_answer_count()  # زيادة عداد الإجابات
+    global total_answers  # استخدم المتغير العام
+    increment_answer_count()  # زيادة عدد الإجابات المقدمة
 
-    # الحصول على السؤال الأصلي
     original_question = result.get('question', 'السؤال غير متوفر')
 
-    # تحضير الرد الأساسي مع معلومات الإجابة
     reply = (
         f"السؤال الأصلي: {original_question}\n\n"
         f"الإجابة:\n{result['answer']}\n"
         f"القسم: {result['category']}"
     )
-
-    # إضافة روابط المصادر إذا كانت موجودة
-    if result.get('source_link'):
+    if result['source_link']:
         reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
-    if result.get('video_url'):
+    if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
-    # تقسيم الرسالة الطويلة إلى أجزاء مناسبة
     parts = split_message(reply, 1000)
 
     for part in parts:
-        # إرسال كل جزء من الرسالة
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
 
-    # إرسال الصورة إذا كانت موجودة
-    if result.get('image_url'):
+    if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
-    # إنشاء أزرار للتفاعل مع الإجابة
     buttons = [
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
@@ -532,31 +524,8 @@ async def display_answer(update, context, result):
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
+    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
-    # إرسال رسالة لطلب التفاعل مع الإجابة وحفظ معرف الرسالة
-    message = await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
-    context.user_data['last_feedback_message_id'] = message.message_id  # حفظ معرف الرسالة
-
-async def handle_new_question(update, context):
-    """
-    يتم استدعاء هذه الدالة عند كتابة سؤال جديد.
-    """
-    # تحقق مما إذا كانت هناك رسالة قديمة للرد
-    last_message_id = context.user_data.get('last_feedback_message_id')
-    if last_message_id:
-        try:
-            # حذف الرسالة التي تحتوي على الأزرار
-            await update.callback_query.message.bot.delete_message(
-                chat_id=update.effective_chat.id, 
-                message_id=last_message_id
-            )
-        except Exception as e:
-            print(f"Error deleting message: {e}")
-
-    # استمر في معالجة السؤال الجديد...
-    await process_new_question(update, context)  # افترض أن هذه دالة موجودة
-
-    
 # إرسال الصور
 async def send_image(message, image_url):
     """
