@@ -555,6 +555,7 @@ async def handle_new_question(update, context):
 
     # استمر في معالجة السؤال الجديد...
     await process_new_question(update, context)  # افترض أن هذه دالة موجودة
+
     
 # إرسال الصور
 async def send_image(message, image_url):
