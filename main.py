@@ -213,15 +213,6 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        # إزالة رسالة "هل هذه الإجابة مفيدة؟" إذا كانت موجودة
-    previous_message_id = context.user_data.get('feedback_message_id')
-    if previous_message_id:
-        try:
-            await context.bot.delete_message(chat_id=update.message.chat_id, message_id=previous_message_id)
-        except Exception as e:
-            print(f"Failed to delete message: {e}")
-        context.user_data['feedback_message_id'] = None
-
     await log_user(update)
     message = update.message.text.strip()
 
@@ -542,10 +533,29 @@ async def display_answer(update, context, result):
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
 
-    # إرسال رسالة لطلب التفاعل مع الإجابة
-    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+    # إرسال رسالة لطلب التفاعل مع الإجابة وحفظ معرف الرسالة
+    message = await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+    context.user_data['last_feedback_message_id'] = message.message_id  # حفظ معرف الرسالة
 
+async def handle_new_question(update, context):
+    """
+    يتم استدعاء هذه الدالة عند كتابة سؤال جديد.
+    """
+    # تحقق مما إذا كانت هناك رسالة قديمة للرد
+    last_message_id = context.user_data.get('last_feedback_message_id')
+    if last_message_id:
+        try:
+            # حذف الرسالة التي تحتوي على الأزرار
+            await update.callback_query.message.bot.delete_message(
+                chat_id=update.effective_chat.id, 
+                message_id=last_message_id
+            )
+        except Exception as e:
+            print(f"Error deleting message: {e}")
 
+    # استمر في معالجة السؤال الجديد...
+    await process_new_question(update, context)  # افترض أن هذه دالة موجودة
+    
 # إرسال الصور
 async def send_image(message, image_url):
     """
@@ -586,6 +596,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
+
 
 # تشغيل البوت
 def main():
