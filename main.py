@@ -217,12 +217,19 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
+    # التحقق مما إذا كان المستخدم في جلسة البحث المتقدم
+    if context.user_data.get('advanced_search', False):
+        await update.message.reply_text("أنت حالياً في جلسة البحث المتقدم.")
+        await openai_advanced_search(update, context)
+        return
+
     # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return  # التوقف عن تنفيذ باقي الكود
 
+    # تسجيل السؤال
     log_question(message)
 
     # تطبيع النص
@@ -247,19 +254,29 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     question = message
     context.user_data['current_question'] = question
 
+    # الأزرار الخاصة بأقسام Firebase
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
-        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
+        [InlineKeyboardButton("بحث عام", callback_data='search_general')],
+        [InlineKeyboardButton("بحث متقدم", callback_data="enable_advanced_search")]
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
+    # إرسال الرسالة مع الأزرار
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+
+    # إضافة حالة جديدة هنا للزر "بحث متقدم"
+    if query.data == "enable_advanced_search":  # تفعيل البحث المتقدم
+        context.user_data['advanced_search'] = True
+        await query.message.reply_text(
+            "تم تفعيل البحث المتقدم. يمكنك الآن كتابة سؤالك وسيتم معالجته باستخدام الذكاء الاصطناعي."
+        )
 
     if query.data == 'category10':  # التعامل مع زر "من نحن"
         ref = db.reference('questions/category10/category10_question1')
@@ -484,10 +501,38 @@ async def display_google_answer(update, context, result):
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='google_next_answer'),
             InlineKeyboardButton("انتهى", callback_data='google_end')
-        ]
+        ] ,
+        [   InlineKeyboardButton("بحث متقدم", callback_data="enable_advanced_search")]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
+async def openai_advanced_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    question = update.message.text.strip()
+    # استدعاء API الخاص بـ OpenAI هنا:
+    response = requests.post(
+        "https://api.openai.com/v1/chat/completions",
+        headers={"Authorization": f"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"},
+        json={
+            "model": "gpt-3.5-turbo",
+            "messages": [{"role": "user", "content": question}],
+        }
+    )
+
+    # تحليل الرد وإرسال النتيجة للمستخدم
+    if response.status_code == 200:
+        answer = response.json()['choices'][0]['message']['content']
+        await update.message.reply_text(answer)
+
+        # عرض الأزرار: "سؤال آخر" و "انتهى"
+        buttons = [
+            [InlineKeyboardButton("سؤال آخر", callback_data="ai_new_question")],
+            [InlineKeyboardButton("انتهى", callback_data="end_advanced")]
+        ]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await update.message.reply_text("هل تريد الاستمرار؟", reply_markup=reply_markup)
+    else:
+        await update.message.reply_text("حدث خطأ أثناء استخدام البحث المتقدم.")
 
 # تقسيم النصوص الطويلة
 def split_message(message, max_length=4096):
@@ -522,7 +567,8 @@ async def display_answer(update, context, result):
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
             InlineKeyboardButton("انتهى", callback_data='end')
-        ]
+        ] ,
+        [   InlineKeyboardButton("بحث متقدم", callback_data="enable_advanced_search")]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
