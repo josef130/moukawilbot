@@ -603,6 +603,7 @@ def main():
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
     add_user_commands(application)
+    application.add_handler(CallbackQueryHandler(advanced_search, pattern="^advanced_search$"))
     application.run_polling()
 
 if __name__ == '__main__':
