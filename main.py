@@ -216,6 +216,12 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
+        # استخراج الكلمة المفتاحية المبسطة
+    simplified_question = extract_keywords(message)
+
+        # تطبيع النص
+    normalized_message = normalize_text(simplified_question)
+
     # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
