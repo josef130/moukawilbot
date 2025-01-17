@@ -207,15 +207,25 @@ def google_search(query):
         return []
     
 async def advanced_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.message.from_user.id
-    question = context.user_data.get('current_question', "")
-
-    if deduct_points(user_id, 10):  # خصم 10 نقاط
-        await update.message.reply_text("جاري البحث باستخدام الذكاء الاصطناعي...")
-        result = search_with_openai(question)
-        await update.message.reply_text(f"الإجابة:\n{result}")
+    query = update.callback_query  # يتم استخراج الـ callback
+    await query.answer()  # الرد على ضغط الزر حتى لا يبقى غير مستجاب
+    user_id = update.effective_user.id
+    
+    # خصم النقاط إذا كان لدى المستخدم رصيد كافٍ
+    if deduct_points(user_id, 10):
+        question = context.user_data.get('current_question', "لم يتم تحديد سؤال.")
+        await query.edit_message_text("جاري البحث باستخدام الذكاء الاصطناعي...")
+        
+        # البحث باستخدام OpenAI
+        try:
+            result = search_with_openai(question)
+            await query.message.reply_text(f"الإجابة:\n{result}")
+        except Exception as e:
+            await query.message.reply_text(f"حدث خطأ أثناء البحث: {e}")
     else:
-        await update.message.reply_text("رصيدك غير كافٍ. الرجاء شحن رصيدك.")
+        # إذا لم يكن لدى المستخدم رصيد كافٍ
+        await query.edit_message_text("رصيدك غير كافٍ. الرجاء شحن رصيدك لاستخدام البحث.")
+
 
     
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
