@@ -368,13 +368,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
       else:
         # إرسال رسالة عند تعذر جلب البيانات من Firebase
           await query.message.reply_text("تعذر جلب قائمة المستشارين.")
- 
-    elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
-        context.user_data['ai_session'] = False
-        await query.edit_message_text("تم إنهاء جلسة الذكاء الاصطناعي. يمكنك الآن العودة للبحث العام.")
-    
-    elif query.data == 'new_ai_session':  # جلسة AI جديدة
-        await query.edit_message_text("تم فتح جلسة ذكاء اصطناعي جديدة. اكتب سؤالك التالي.")
+
 
 
 
@@ -449,6 +443,13 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'search_ai':  # البحث باستخدام الذكاء الاصطناعي
        await query.edit_message_text("لقد قمت بتفعيل جلسة الذكاء الاصطناعي. اكتب سؤالك للمتابعة.")
        context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
+
+    elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
+        context.user_data['ai_session'] = False
+        await query.edit_message_text("تم إنهاء جلسة الذكاء الاصطناعي. يمكنك الآن العودة للبحث العام.")
+    
+    elif query.data == 'new_ai_session':  # جلسة AI جديدة
+        await query.edit_message_text("تم فتح جلسة ذكاء اصطناعي جديدة. اكتب سؤالك التالي.")
 
 
 
