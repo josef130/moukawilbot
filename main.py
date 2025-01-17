@@ -69,6 +69,9 @@ def increment_answer_count():
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
+    """
+    البحث في جميع أقسام Firebase باستخدام الكلمة المفتاحية.
+    """
     ref = db.reference('questions')
     all_categories_data = ref.get()
     results = []
@@ -81,9 +84,9 @@ def search_all_categories_from_firebase(question):
                 for key, value in category_data.items():
                     if isinstance(value, dict) and 'question' in value and 'answer' in value:
                         normalized_db_question = normalize_text(value['question'])
-                        normalized_db_answer = normalize_text(value['answer'])
 
-                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
+                        # البحث باستخدام الكلمة المفتاحية فقط
+                        if normalized_question in normalized_db_question:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -217,10 +220,11 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
-        # استخراج الكلمة المفتاحية المبسطة
+    # استخراج الكلمة المفتاحية المبسطة
     simplified_question = extract_keywords(message)
+    print(f"Extracted keyword: {simplified_question}")  # للمراقبة
 
-        # تطبيع النص
+    # تطبيع النص
     normalized_message = normalize_text(simplified_question)
 
     # التحقق من طول السؤال
@@ -231,8 +235,23 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     log_question(message)
 
-    # تطبيع النص
-    normalized_message = normalize_text(message)
+        # البحث في Firebase باستخدام الكلمة المفتاحية
+    results = search_all_categories_from_firebase(normalized_message)
+    if results:
+        # عرض النتيجة الأولى من Firebase
+        context.user_data['results'] = results
+        context.user_data['result_index'] = 0
+        await display_answer(update, context, results[0])
+    else:
+        # إذا لم يتم العثور على نتائج، يتم البحث في Google
+        google_results = google_search(normalized_message)
+        context.user_data['google_results'] = google_results
+        context.user_data['google_index'] = 0
+
+        if google_results:
+            await display_google_answer(update, context, google_results[0])
+        else:
+            await update.message.reply_text("لم أتمكن من العثور على معلومات.")
 
     # جلب البيانات من Firebase
     greetings = get_greetings()
