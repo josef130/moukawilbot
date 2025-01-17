@@ -206,26 +206,26 @@ def openai_search(query):
         return []
 
 
-# البحث في Google
+# البحث باستخدام OpenAI بدلاً من Google
 def google_search(query):
     log_question(query)  # تسجيل السؤال
-    url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
-    response = requests.get(url)
-
-    if response.status_code == 200:
-        data = response.json()
-        if 'items' in data:
-            return [
-                {
-                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
-                    'link': item.get('link', '')
-                }
-                for item in data['items']
-            ]
-        else:
-            return []
-    else:
-        return []
+    try:
+        # استخدام OpenAI API للبحث
+        response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",  # يمكنك اختيار النموذج المناسب
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "user", "content": query}
+            ],
+            max_tokens=300,  # تحديد حد أقصى لعدد الكلمات في الإجابة
+            temperature=0.7
+        )
+        # استخراج الإجابة من استجابة OpenAI
+        answer = response.choices[0].message['content'].strip()
+        return [{'snippet': answer, 'link': None}]  # تنسيق النتائج بنفس صيغة Google
+    except Exception as e:
+        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        return [{'snippet': 'حدث خطأ أثناء البحث باستخدام OpenAI.', 'link': None}]
     
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ref = db.reference('logged_questions')
