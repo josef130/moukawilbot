@@ -218,15 +218,45 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
+# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
+    # إذا كانت جلسة الذكاء الاصطناعي نشطة
+    if context.user_data.get('ai_session', False):  
+        try:
+            # إرسال الطلب إلى OpenAI
+            response = openai.ChatCompletion.create(
+                model="gpt-3.5-turbo",
+                messages=[
+                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                    {"role": "user", "content": message}
+                ],
+                max_tokens=300,
+                temperature=0.7
+            )
+            answer = response.choices[0].message['content'].strip()
+
+            # إرسال الإجابة مع أزرار التفاعل
+            buttons = [
+                [InlineKeyboardButton("انتهى", callback_data='end_ai_session')],
+                [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')]
+            ]
+            reply_markup = InlineKeyboardMarkup(buttons)
+            await update.message.reply_text(answer, reply_markup=reply_markup)
+
+        except Exception as e:
+            print(f"خطأ في البحث باستخدام OpenAI: {e}")
+            await update.message.reply_text("حدث خطأ أثناء البحث بالذكاء الاصطناعي. حاول مرة أخرى.")
+        return  # وقف المعالجة لأن الذكاء الاصطناعي تعامل مع الرسالة
+
+    # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
     # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
-        return  # التوقف عن تنفيذ باقي الكود
+        return
 
     log_question(message)
 
@@ -262,10 +292,27 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
+    
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+
+
+
+    if query.data == 'search_openai':  # بدء جلسة الذكاء الاصطناعي
+       context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
+       await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
+    
+    elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
+        context.user_data['ai_session'] = False  # إنهاء الجلسة
+        await query.message.reply_text("تم إنهاء البحث بالذكاء الاصطناعي. يمكنك الآن البحث بالطريقة العادية.")
+    
+    elif query.data == 'new_ai_question':  # بدء جلسة جديدة
+        context.user_data['ai_session'] = True  # تفعيل جلسة جديدة
+        await query.message.reply_text("تم إنهاء الجلسة السابقة. يمكنك الآن كتابة سؤالك الجديد.")
+
+
 
     if query.data == 'category10':  # التعامل مع زر "من نحن"
         ref = db.reference('questions/category10/category10_question1')
