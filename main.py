@@ -5,8 +5,8 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 from user import add_user_commands
+from user import deduct_points, get_balance
 from openai import search_with_openai
-from user import deduct_points, get_user_balance
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -547,7 +547,7 @@ async def display_answer(update, context, result):
 # عرض الرصيد:
 async def show_balance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
-    balance = get_user_balance(user_id)
+    balance = get_balance(user_id)
     await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة.")
 
 # إرسال الصور
