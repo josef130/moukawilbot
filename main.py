@@ -268,7 +268,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
         [InlineKeyboardButton("بحث عام", callback_data='search_general'),
-         InlineKeyboardButton("بحث بالذكاء الاصطناعي", callback_data='search_ai')]]
+         InlineKeyboardButton("بحث بالذكاء الاصطناعي", callback_data='search_ai')]
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
