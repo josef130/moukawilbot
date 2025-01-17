@@ -4,6 +4,7 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
+import openai
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -16,6 +17,12 @@ API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key
 CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
 TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
 
+<<<<<<< HEAD
+=======
+# استبدل بمفتاح OpenAI الخاص بك
+OPENAI_API_KEY = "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"
+openai.api_key = OPENAI_API_KEY
+>>>>>>> a067d16647905dc794b1c56ff5c61b3b026fe8aa
 
 # خريطة الأقسام
 category_mapping = {
@@ -183,26 +190,45 @@ def get_answers_from_firebase(question, category):
 
     return results
 
-# البحث في Google
+def openai_search(query):
+    log_question(query)  # تسجيل السؤال
+    try:
+        response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",  # استخدم النموذج الذي تريده
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "user", "content": query}
+            ],
+            max_tokens=300,  # عدد الكلمات القصوى في الإجابة
+            temperature=0.7
+        )
+        answer = response.choices[0].message['content'].strip()
+        return [{"snippet": answer, "link": None}]
+    except Exception as e:
+        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        return []
+
+
+# البحث باستخدام OpenAI بدلاً من Google
 def google_search(query):
     log_question(query)  # تسجيل السؤال
-    url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
-    response = requests.get(url)
-
-    if response.status_code == 200:
-        data = response.json()
-        if 'items' in data:
-            return [
-                {
-                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
-                    'link': item.get('link', '')
-                }
-                for item in data['items']
-            ]
-        else:
-            return []
-    else:
-        return []
+    try:
+        # استخدام OpenAI API للبحث
+        response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",  # يمكنك اختيار النموذج المناسب
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "user", "content": query}
+            ],
+            max_tokens=300,  # تحديد حد أقصى لعدد الكلمات في الإجابة
+            temperature=0.7
+        )
+        # استخراج الإجابة من استجابة OpenAI
+        answer = response.choices[0].message['content'].strip()
+        return [{'snippet': answer, 'link': None}]  # تنسيق النتائج بنفس صيغة Google
+    except Exception as e:
+        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        return [{'snippet': 'حدث خطأ أثناء البحث باستخدام OpenAI.', 'link': None}]
     
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ref = db.reference('logged_questions')
@@ -375,14 +401,15 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await display_answer(update, context, results[0])
         else:
             # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
-            google_results = google_search(question)
+            # إذا لم يتم العثور على نتائج في Firebase، البحث في OpenAI
+            google_results = openai_search(question)
             context.user_data['google_results'] = google_results
             context.user_data['google_index'] = 0
 
             if google_results:
                 await display_google_answer(update, context, google_results[0])
             else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
+                await query.message.reply_text("لم أتمكن من العثور على معلومات باستخدام OpenAI.")
 
     elif query.data == 'search_general':  # زر البحث العام
         question = context.user_data.get('current_question', "")
@@ -472,9 +499,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
-    link = result['link']
+    link = result.get('link', None)
 
-    reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
+    reply = f"الإجابة المقترحة:\n{snippet}"
+    if link:
+        reply += f"\n<a href='{link}'>رابط المصدر</a>"
 
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
