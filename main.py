@@ -2,11 +2,10 @@ import requests
 import firebase_admin
 from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler, CallbackContext
+from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 from user import add_user_commands
-from user import deduct_points, get_balance
-from openai import search_with_openai
+from openai import fetch_openai_answer  # استيراد ملف OpenAI
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -206,37 +205,6 @@ def google_search(query):
     else:
         return []
     
-async def advanced_search(update: Update, context: CallbackContext):
-    query = update.callback_query  # استدعاء بيانات الزر
-    await query.answer()  # الرد السريع على الضغط على الزر
-    
-    user_id = query.from_user.id
-    
-    # التحقق من رصيد المستخدم
-    if deduct_points(user_id, 10):
-        question = context.user_data.get('current_question', "لم يتم تحديد سؤال.")
-        await query.edit_message_text("جاري البحث باستخدام الذكاء الاصطناعي...")
-        
-        # تنفيذ البحث باستخدام OpenAI
-        try:
-            result = search_with_openai(question)
-            await query.message.reply_text(f"الإجابة:\n{result}")
-        except Exception as e:
-            await query.message.reply_text(f"حدث خطأ أثناء البحث: {e}")
-    else:
-        await query.edit_message_text("رصيدك غير كافٍ. الرجاء شحن رصيدك لاستخدام هذه الميزة.")
-
-def deduct_points(user_id, points):
-    user_ref = db.reference(f'bot_users/{user_id}')
-    user_data = user_ref.get() or {}
-    
-    current_balance = user_data.get('balance', DEFAULT_BALANCE)
-    if current_balance >= points:
-        new_balance = current_balance - points
-        user_ref.update({'balance': new_balance})
-        return True
-    return False
-    
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ref = db.reference('logged_questions')
     logged_questions = ref.get() or {}
@@ -407,15 +375,17 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # عرض الإجابة الأولى
             await display_answer(update, context, results[0])
         else:
-            # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
-            google_results = google_search(question)
-            context.user_data['google_results'] = google_results
-            context.user_data['google_index'] = 0
-
-            if google_results:
-                await display_google_answer(update, context, google_results[0])
-            else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
+            # إذا لم يتم العثور على إجابة في Firebase، الانتقال إلى OpenAI
+            answer = fetch_openai_answer(question)
+            response = f"الإجابة من OpenAI:\n{answer}"
+            buttons = [
+                [
+                InlineKeyboardButton("بحث جوجل", callback_data='search_google'),
+                InlineKeyboardButton("انتهى", callback_data='end')
+                ]
+        ]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await update.message.reply_text(response, reply_markup=reply_markup)
 
     elif query.data == 'search_general':  # زر البحث العام
         question = context.user_data.get('current_question', "")
@@ -517,9 +487,9 @@ async def display_google_answer(update, context, result):
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='google_next_answer'),
             InlineKeyboardButton("انتهى", callback_data='google_end')
-        ],
+        ],        
         [
-            InlineKeyboardButton("بحث متقدم بالذكاء الاصطناعي", callback_data='advanced_search')
+            InlineKeyboardButton("بحث جوجل", callback_data='search_google')
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
@@ -558,19 +528,13 @@ async def display_answer(update, context, result):
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
             InlineKeyboardButton("انتهى", callback_data='end')
-        ],
+        ],        
         [
-            InlineKeyboardButton("بحث متقدم بالذكاء الاصطناعي", callback_data='advanced_search')
+            InlineKeyboardButton("بحث جوجل", callback_data='search_google')
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
-
-# عرض الرصيد:
-async def show_balance(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.message.from_user.id
-    balance = get_balance(user_id)
-    await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة.")
 
 # إرسال الصور
 async def send_image(message, image_url):
@@ -624,7 +588,6 @@ def main():
     application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
-    application.add_handler(CallbackQueryHandler(advanced_search, pattern="^advanced_search$"))
     add_user_commands(application)
     application.run_polling()
 
