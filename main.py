@@ -250,7 +250,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
     question = message
-    context.user_data['current_question'] = question
+    context.user_data['current_question'] = question  # تخزين السؤال الحالي في user_data
 
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
@@ -390,14 +390,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
-    elif query.data == 'search_openai':  # زر البحث العام
-        log_question(query)  # تسجيل السؤال
-        try:
-            # جلب النص من الرسالة المرسلة
-            user_question = query.message.text
+    elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
+     try:
+        # التحقق من وجود النص الحالي
+        user_question = context.user_data.get('current_question', None)
+        if not user_question:
+            await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
+            return
         
         # طلب الإجابة من OpenAI
-            response = openai.ChatCompletion.create(
+        response = openai.ChatCompletion.create(
             model="gpt-3.5-turbo",
             messages=[
                 {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
@@ -405,16 +407,18 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ],
             max_tokens=300,
             temperature=0.7
-            )
+        )
         
         # استخراج الإجابة
-            answer = response.choices[0].message['content'].strip()
+        answer = response.choices[0].message['content'].strip()
         
-            # إرسال الإجابة للمستخدم
-            query.message.reply_text(answer)
-        except Exception as e:
-            print(f"خطأ في البحث باستخدام OpenAI: {e}")
-            query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+        # إرسال الإجابة للمستخدم
+        await query.message.reply_text(answer)
+    
+     except Exception as e:
+        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+
 
 
 
