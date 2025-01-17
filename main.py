@@ -206,27 +206,36 @@ def google_search(query):
     else:
         return []
     
-async def advanced_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query  # يتم استخراج الـ callback
-    await query.answer()  # الرد على ضغط الزر حتى لا يبقى غير مستجاب
-    user_id = update.effective_user.id
+async def advanced_search(update: Update, context: CallbackContext):
+    query = update.callback_query  # استدعاء بيانات الزر
+    await query.answer()  # الرد السريع على الضغط على الزر
     
-    # خصم النقاط إذا كان لدى المستخدم رصيد كافٍ
+    user_id = query.from_user.id
+    
+    # التحقق من رصيد المستخدم
     if deduct_points(user_id, 10):
         question = context.user_data.get('current_question', "لم يتم تحديد سؤال.")
         await query.edit_message_text("جاري البحث باستخدام الذكاء الاصطناعي...")
         
-        # البحث باستخدام OpenAI
+        # تنفيذ البحث باستخدام OpenAI
         try:
             result = search_with_openai(question)
             await query.message.reply_text(f"الإجابة:\n{result}")
         except Exception as e:
             await query.message.reply_text(f"حدث خطأ أثناء البحث: {e}")
     else:
-        # إذا لم يكن لدى المستخدم رصيد كافٍ
-        await query.edit_message_text("رصيدك غير كافٍ. الرجاء شحن رصيدك لاستخدام البحث.")
+        await query.edit_message_text("رصيدك غير كافٍ. الرجاء شحن رصيدك لاستخدام هذه الميزة.")
 
-
+def deduct_points(user_id, points):
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get() or {}
+    
+    current_balance = user_data.get('balance', DEFAULT_BALANCE)
+    if current_balance >= points:
+        new_balance = current_balance - points
+        user_ref.update({'balance': new_balance})
+        return True
+    return False
     
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ref = db.reference('logged_questions')
@@ -615,8 +624,8 @@ def main():
     application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     application.add_handler(CallbackQueryHandler(button))
-    add_user_commands(application)
     application.add_handler(CallbackQueryHandler(advanced_search, pattern="^advanced_search$"))
+    add_user_commands(application)
     application.run_polling()
 
 if __name__ == '__main__':
