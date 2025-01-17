@@ -393,20 +393,29 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'search_openai':  # زر البحث العام
         log_question(query)  # تسجيل السؤال
         try:
+            # جلب النص من الرسالة المرسلة
+            user_question = query.message.text
+        
+        # طلب الإجابة من OpenAI
             response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",  # استخدم النموذج الذي تريده
+            model="gpt-3.5-turbo",
             messages=[
                 {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                {"role": "user", "content": query}
+                {"role": "user", "content": user_question}
             ],
-            max_tokens=300,  # عدد الكلمات القصوى في الإجابة
+            max_tokens=300,
             temperature=0.7
-        )
+            )
+        
+        # استخراج الإجابة
             answer = response.choices[0].message['content'].strip()
-            return [{"snippet": answer, "link": None}]
+        
+            # إرسال الإجابة للمستخدم
+            query.message.reply_text(answer)
         except Exception as e:
             print(f"خطأ في البحث باستخدام OpenAI: {e}")
-            return []
+            query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+
 
 
 
