@@ -5,6 +5,8 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 from user import add_user_commands
+from openai import search_with_openai
+from user import deduct_points, get_user_balance
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -203,6 +205,18 @@ def google_search(query):
             return []
     else:
         return []
+    
+async def advanced_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    question = context.user_data.get('current_question', "")
+
+    if deduct_points(user_id, 10):  # خصم 10 نقاط
+        await update.message.reply_text("جاري البحث باستخدام الذكاء الاصطناعي...")
+        result = search_with_openai(question)
+        await update.message.reply_text(f"الإجابة:\n{result}")
+    else:
+        await update.message.reply_text("رصيدك غير كافٍ. الرجاء شحن رصيدك.")
+
     
 async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ref = db.reference('logged_questions')
@@ -522,10 +536,19 @@ async def display_answer(update, context, result):
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
             InlineKeyboardButton("انتهى", callback_data='end')
+        ],
+        [
+            InlineKeyboardButton("بحث متقدم بالذكاء الاصطناعي", callback_data='advanced_search')
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
+# عرض الرصيد:
+async def show_balance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    balance = get_user_balance(user_id)
+    await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة.")
 
 # إرسال الصور
 async def send_image(message, image_url):
