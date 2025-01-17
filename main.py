@@ -508,6 +508,9 @@ async def display_google_answer(update, context, result):
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='google_next_answer'),
             InlineKeyboardButton("انتهى", callback_data='google_end')
+        ],
+        [
+            InlineKeyboardButton("بحث متقدم بالذكاء الاصطناعي", callback_data='advanced_search')
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
