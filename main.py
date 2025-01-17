@@ -18,6 +18,10 @@ API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key
 CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
 TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
 
+# استبدل بمفتاح OpenAI الخاص بك
+OPENAI_API_KEY = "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"
+openai.api_key = OPENAI_API_KEY
+
 # خريطة الأقسام
 category_mapping = {
     'category1': 'الرئيسية',
@@ -218,22 +222,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
-
-    if context.user_data.get('ai_session', False):  # التحقق من جلسة الذكاء الاصطناعي
-    # استدعاء الذكاء الاصطناعي للإجابة على السؤال
-     ai_answer = get_ai_response(message)  # اكتب دالة get_ai_response للتعامل مع OpenAI
-    buttons = [
-            [
-                InlineKeyboardButton("هل هذه الإجابة مفيدة؟", callback_data='feedback_useful'),
-                InlineKeyboardButton("سؤال آخر", callback_data='new_ai_session'),
-                InlineKeyboardButton("انتهى", callback_data='end_ai_session')
-            ]
-    ]
-    reply_markup = InlineKeyboardMarkup(buttons)
-    await update.message.reply_text(ai_answer, reply_markup=reply_markup)
-    return  # إنهاء الدالة إذا كانت جلسة AI فعالة
-
-
     # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
@@ -268,8 +256,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
-        [InlineKeyboardButton("بحث عام", callback_data='search_general'),
-         InlineKeyboardButton("بحث بالذكاء الاصطناعي", callback_data='search_ai')]
+        [InlineKeyboardButton("بحث عام", callback_data='search_general')],
+        [InlineKeyboardButton("بحث بالذكاء الاصطناعي", callback_data='search_openai')]
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
@@ -369,7 +357,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
       else:
         # إرسال رسالة عند تعذر جلب البيانات من Firebase
           await query.message.reply_text("تعذر جلب قائمة المستشارين.")
-
+ 
 
 
 
@@ -402,55 +390,24 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
-    elif query.data == 'search_general':  # زر البحث العام
-        question = context.user_data.get('current_question', "")
-        all_results = []
-
-        # البحث في جميع الأقسام
-        for key in category_mapping.keys():
-            results = get_answers_from_firebase(question, key)
-            all_results.extend(results)
-
-        # إخفاء الرسالة الأصلية
-        await query.edit_message_text("جاري البحث بشكل عام...")
-
-        # ترتيب الأولويات للبحث العام
-        priority_results = sorted(
-            all_results,
-            key=lambda result: (
-                'question' in result and normalize_text(question) in normalize_text(result['question']),
-                'tags' in result and normalize_text(question) in [normalize_text(tag) for tag in result.get('tags', [])],
-                'answer' in result and normalize_text(question) in normalize_text(result['answer'])
-            ),
-            reverse=True
+    elif query.data == 'search_openai':  # زر البحث العام
+        log_question(query)  # تسجيل السؤال
+        try:
+            response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",  # استخدم النموذج الذي تريده
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "user", "content": query}
+            ],
+            max_tokens=300,  # عدد الكلمات القصوى في الإجابة
+            temperature=0.7
         )
+            answer = response.choices[0].message['content'].strip()
+            return [{"snippet": answer, "link": None}]
+        except Exception as e:
+            print(f"خطأ في البحث باستخدام OpenAI: {e}")
+            return []
 
-        if priority_results:
-            context.user_data['results'] = priority_results
-            context.user_data['result_index'] = 0
-            await display_answer(update, context, priority_results[0])
-        else:
-            google_results = google_search(question)
-            context.user_data['google_results'] = google_results
-            context.user_data['google_index'] = 0
-
-            if google_results:
-                await display_google_answer(update, context, google_results[0])
-            else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
-
-
-
-    elif query.data == 'search_ai':  # البحث باستخدام الذكاء الاصطناعي
-       await query.edit_message_text("لقد قمت بتفعيل جلسة الذكاء الاصطناعي. اكتب سؤالك للمتابعة.")
-       context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
-
-    elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
-        context.user_data['ai_session'] = False
-        await query.edit_message_text("تم إنهاء جلسة الذكاء الاصطناعي. يمكنك الآن العودة للبحث العام.")
-    
-    elif query.data == 'new_ai_session':  # جلسة AI جديدة
-        await query.edit_message_text("تم فتح جلسة ذكاء اصطناعي جديدة. اكتب سؤالك التالي.")
 
 
 
@@ -521,22 +478,6 @@ async def display_google_answer(update, context, result):
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
     await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
-
-def get_ai_response(question):
-    openai.api_key = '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'
-    try:
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[
-                {"role": "system", "content": "أنت مساعد ذكي متخصص بالإجابة على الأسئلة."},
-                {"role": "user", "content": question}
-            ]
-        )
-        return response.choices[0].message['content']
-    except Exception as e:
-        return f"حدث خطأ أثناء استخدام الذكاء الاصطناعي: {e}"
-
-
 
 # تقسيم النصوص الطويلة
 def split_message(message, max_length=4096):
