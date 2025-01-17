@@ -4,7 +4,7 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
-from keywords import extract_keywords
+import openai
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -16,6 +16,10 @@ firebase_admin.initialize_app(cred, {
 API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key الخاص بك
 CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
 TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
+
+# استبدل بمفتاح OpenAI الخاص بك
+OPENAI_API_KEY = "sk-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+openai.api_key = OPENAI_API_KEY
 
 # خريطة الأقسام
 category_mapping = {
@@ -69,9 +73,6 @@ def increment_answer_count():
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
-    """
-    البحث في جميع أقسام Firebase باستخدام الكلمة المفتاحية.
-    """
     ref = db.reference('questions')
     all_categories_data = ref.get()
     results = []
@@ -84,9 +85,9 @@ def search_all_categories_from_firebase(question):
                 for key, value in category_data.items():
                     if isinstance(value, dict) and 'question' in value and 'answer' in value:
                         normalized_db_question = normalize_text(value['question'])
+                        normalized_db_answer = normalize_text(value['answer'])
 
-                        # البحث باستخدام الكلمة المفتاحية فقط
-                        if normalized_question in normalized_db_question:
+                        if normalized_question in normalized_db_question or normalized_question in normalized_db_answer:
                             results.append({
                                 'answer': value['answer'],
                                 'category': category_mapping.get(category, 'غير محدد'),
@@ -186,6 +187,25 @@ def get_answers_from_firebase(question, category):
 
     return results
 
+def openai_search(query):
+    log_question(query)  # تسجيل السؤال
+    try:
+        response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",  # استخدم النموذج الذي تريده
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "user", "content": query}
+            ],
+            max_tokens=300,  # عدد الكلمات القصوى في الإجابة
+            temperature=0.7
+        )
+        answer = response.choices[0].message['content'].strip()
+        return [{"snippet": answer, "link": None}]
+    except Exception as e:
+        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        return []
+
+
 # البحث في Google
 def google_search(query):
     log_question(query)  # تسجيل السؤال
@@ -220,13 +240,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
-    # استخراج الكلمة المفتاحية المبسطة
-    simplified_question = extract_keywords(message)
-    print(f"Extracted keyword: {simplified_question}")  # للمراقبة
-
-    # تطبيع النص
-    normalized_message = normalize_text(simplified_question)
-
     # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
@@ -235,23 +248,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     log_question(message)
 
-        # البحث في Firebase باستخدام الكلمة المفتاحية
-    results = search_all_categories_from_firebase(normalized_message)
-    if results:
-        # عرض النتيجة الأولى من Firebase
-        context.user_data['results'] = results
-        context.user_data['result_index'] = 0
-        await display_answer(update, context, results[0])
-    else:
-        # إذا لم يتم العثور على نتائج، يتم البحث في Google
-        google_results = google_search(normalized_message)
-        context.user_data['google_results'] = google_results
-        context.user_data['google_index'] = 0
-
-        if google_results:
-            await display_google_answer(update, context, google_results[0])
-        else:
-            await update.message.reply_text("لم أتمكن من العثور على معلومات.")
+    # تطبيع النص
+    normalized_message = normalize_text(message)
 
     # جلب البيانات من Firebase
     greetings = get_greetings()
@@ -400,14 +398,15 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await display_answer(update, context, results[0])
         else:
             # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
-            google_results = google_search(question)
+            # إذا لم يتم العثور على نتائج في Firebase، البحث في OpenAI
+            google_results = openai_search(question)
             context.user_data['google_results'] = google_results
             context.user_data['google_index'] = 0
 
             if google_results:
                 await display_google_answer(update, context, google_results[0])
             else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
+                await query.message.reply_text("لم أتمكن من العثور على معلومات باستخدام OpenAI.")
 
     elif query.data == 'search_general':  # زر البحث العام
         question = context.user_data.get('current_question', "")
@@ -497,9 +496,11 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
-    link = result['link']
+    link = result.get('link', None)
 
-    reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
+    reply = f"الإجابة المقترحة:\n{snippet}"
+    if link:
+        reply += f"\n<a href='{link}'>رابط المصدر</a>"
 
     # عرض الإجابة
     await update.callback_query.message.reply_text(reply, parse_mode='HTML')
