@@ -220,7 +220,6 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
-# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
