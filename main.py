@@ -437,6 +437,44 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
+    elif query.data == 'search_general':  # زر البحث العام
+        question = context.user_data.get('current_question', "")
+        all_results = []
+
+        # البحث في جميع الأقسام
+        for key in category_mapping.keys():
+            results = get_answers_from_firebase(question, key)
+            all_results.extend(results)
+
+        # إخفاء الرسالة الأصلية
+        await query.edit_message_text("جاري البحث بشكل عام...")
+
+        # ترتيب الأولويات للبحث العام
+        priority_results = sorted(
+            all_results,
+            key=lambda result: (
+                'question' in result and normalize_text(question) in normalize_text(result['question']),
+                'tags' in result and normalize_text(question) in [normalize_text(tag) for tag in result.get('tags', [])],
+                'answer' in result and normalize_text(question) in normalize_text(result['answer'])
+            ),
+            reverse=True
+        )
+
+        if priority_results:
+            context.user_data['results'] = priority_results
+            context.user_data['result_index'] = 0
+            await display_answer(update, context, priority_results[0])
+        else:
+            google_results = google_search(question)
+            context.user_data['google_results'] = google_results
+            context.user_data['google_index'] = 0
+
+            if google_results:
+                await display_google_answer(update, context, google_results[0])
+            else:
+                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")    
+                             
+
     elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
      try:
         # التحقق من وجود النص الحالي
