@@ -5,7 +5,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 from user import add_user_commands
-import openai
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -17,10 +16,6 @@ firebase_admin.initialize_app(cred, {
 API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key الخاص بك
 CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
 TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
-
-# استبدل بمفتاح OpenAI الخاص بك
-OPENAI_API_KEY = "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"
-openai.api_key = OPENAI_API_KEY
 
 # خريطة الأقسام
 category_mapping = {
@@ -218,45 +213,15 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(message)   
 
 # التعامل مع الرسائل
-# التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
-    # إذا كانت جلسة الذكاء الاصطناعي نشطة
-    if context.user_data.get('ai_session', False):  
-        try:
-            # إرسال الطلب إلى OpenAI
-            response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
-                messages=[
-                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                    {"role": "user", "content": message}
-                ],
-                max_tokens=300,
-                temperature=0.7
-            )
-            answer = response.choices[0].message['content'].strip()
-
-            # إرسال الإجابة مع أزرار التفاعل
-            buttons = [
-                [InlineKeyboardButton("انتهى", callback_data='end_ai_session')],
-                [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')]
-            ]
-            reply_markup = InlineKeyboardMarkup(buttons)
-            await update.message.reply_text(answer, reply_markup=reply_markup)
-
-        except Exception as e:
-            print(f"خطأ في البحث باستخدام OpenAI: {e}")
-            await update.message.reply_text("حدث خطأ أثناء البحث بالذكاء الاصطناعي. حاول مرة أخرى.")
-        return  # وقف المعالجة لأن الذكاء الاصطناعي تعامل مع الرسالة
-
-    # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
     # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
-        return
+        return  # التوقف عن تنفيذ باقي الكود
 
     log_question(message)
 
@@ -280,39 +245,21 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
     question = message
-    context.user_data['current_question'] = question  # تخزين السؤال الحالي في user_data
+    context.user_data['current_question'] = question
 
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
-        [InlineKeyboardButton("بحث عام", callback_data='search_general')],
-        [InlineKeyboardButton("بحث بالذكاء الاصطناعي", callback_data='search_openai')]
+        [InlineKeyboardButton("بحث عام", callback_data='search_general')]
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
-    
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-
-
-
-    if query.data == 'search_openai':  # بدء جلسة الذكاء الاصطناعي
-       context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
-       await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
-    
-    elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
-        context.user_data['ai_session'] = False  # إنهاء الجلسة
-        await query.message.reply_text("تم إنهاء البحث بالذكاء الاصطناعي. يمكنك الآن البحث بالطريقة العادية.")
-    
-    elif query.data == 'new_ai_question':  # بدء جلسة جديدة
-        context.user_data['ai_session'] = True  # تفعيل جلسة جديدة
-        await query.message.reply_text("تم إنهاء الجلسة السابقة. يمكنك الآن كتابة سؤالك الجديد.")
-
-
 
     if query.data == 'category10':  # التعامل مع زر "من نحن"
         ref = db.reference('questions/category10/category10_question1')
@@ -472,42 +419,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if google_results:
                 await display_google_answer(update, context, google_results[0])
             else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")    
-                             
-
-    elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
-     try:
-        # التحقق من وجود النص الحالي
-        user_question = context.user_data.get('current_question', None)
-        if not user_question:
-            await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
-            return
-        
-        # طلب الإجابة من OpenAI
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[
-                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                {"role": "user", "content": user_question}
-            ],
-            max_tokens=300,
-            temperature=0.7
-        )
-        
-        # استخراج الإجابة
-        answer = response.choices[0].message['content'].strip()
-        
-        # إرسال الإجابة للمستخدم
-        await query.message.reply_text(answer)
-    
-     except Exception as e:
-        print(f"خطأ في البحث باستخدام OpenAI: {e}")
-        await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
-
-
-
-
-
+                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
     elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
         results = context.user_data.get('results', [])
