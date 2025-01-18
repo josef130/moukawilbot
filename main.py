@@ -252,6 +252,10 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # حفظ الرد في المحادثة
             context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
 
+            # التحقق من عدد الرسائل في المحادثة
+            if len(context.user_data["ai_conversation"]) > 10:
+                context.user_data["ai_conversation"].pop(0)
+
             # إرسال الإجابة مع أزرار التفاعل
             buttons = [
                 [InlineKeyboardButton("انتهى", callback_data='end_ai_session')],
