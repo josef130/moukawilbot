@@ -475,34 +475,43 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")     
 
+
+
     elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
-     try:
+        try:
         # التحقق من وجود النص الحالي
-        user_question = context.user_data.get('current_question', None)
-        if not user_question:
-            await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
-            return
+            user_question = context.user_data.get('current_question', None)
+            if not user_question:
+                await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
+                return
+        
+        # تقييد السؤال بالسياق الجغرافي والموضوعي
+            specialized_prompt = (
+            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي،  منها التسجيل في المقاول الذاتي ، الضرائب ، التأمين ، البنوك ، أفكار و مشاريع"
+            "أنت دليل الكتروني للاجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر ، و المؤسسات الناشئة ، والأعمال في دولة الجزائر فقط. إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، "
+            "أخبر المستخدم بذلك."
+            )
         
         # طلب الإجابة من OpenAI
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[
-                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+            response = openai.ChatCompletion.create(
+                model="gpt-3.5-turbo",
+                messages=[
+                {"role": "system", "content": specialized_prompt},
                 {"role": "user", "content": user_question}
-            ],
-            max_tokens=300,
-            temperature=0.7
-        )
+                ],
+                max_tokens=300,
+                temperature=0.7
+            )
         
         # استخراج الإجابة
-        answer = response.choices[0].message['content'].strip()
+            answer = response.choices[0].message['content'].strip()
         
         # إرسال الإجابة للمستخدم
-        await query.message.reply_text(answer)
+            await query.message.reply_text(answer)
     
-     except Exception as e:
-        print(f"خطأ في البحث باستخدام OpenAI: {e}")
-        await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+        except Exception as e:
+            print(f"خطأ في البحث باستخدام OpenAI: {e}")
+            await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
 
 
 
