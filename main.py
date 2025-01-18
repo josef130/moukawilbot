@@ -479,7 +479,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
         try:
-        # التحقق من وجود النص الحالي
+            # التحقق من وجود النص الحالي
             user_question = context.user_data.get('current_question', None)
             if not user_question:
                 await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
@@ -491,14 +491,15 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
                return        
             
-        # تقييد السؤال بالسياق الجغرافي والموضوعي
+            # تقييد السؤال بالسياق الجغرافي والموضوعي
             specialized_prompt = (
             "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي،  منها التسجيل في المقاول الذاتي ، الضرائب ، التأمين ، البنوك ، أفكار و مشاريع"
+            "بالنسبة لمصطلحات مثل 'التصريح بالوجود'، السياق يشير دائمًا إلى التصريح للضرائب في الجزائر"
             "أنت دليل الكتروني للاجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر ، و المؤسسات الناشئة ، والأعمال في دولة الجزائر فقط. إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، "
-            "أخبر المستخدم بذلك."
+            "وظيفتك تقديم إجابات دقيقة حسب سياق المحادثة لتوفير أفضل دعم."
             )
         
-        # طلب الإجابة من OpenAI
+           # طلب الإجابة من OpenAI
             response = openai.ChatCompletion.create(
                 model="gpt-3.5-turbo",
                 messages=[
@@ -509,10 +510,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 temperature=0.7
             )
         
-        # استخراج الإجابة
+            # استخراج الإجابة
             answer = response.choices[0].message['content'].strip()
         
-        # إرسال الإجابة للمستخدم
+            # إرسال الإجابة للمستخدم
             await query.message.reply_text(answer)
     
         except Exception as e:
