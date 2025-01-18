@@ -436,7 +436,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await display_google_answer(update, context, google_results[0])
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
-                
+
 
     elif query.data == 'search_general':  # زر البحث العام
         question = context.user_data.get('current_question', "")
@@ -655,7 +655,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
-
 
 # تشغيل البوت
 def main():
