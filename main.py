@@ -224,20 +224,29 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
+    # التأكد من وجود سجل المحادثة في user_data
+    if "ai_conversation" not in context.user_data:
+        context.user_data["ai_conversation"] = []
+
+    # حفظ السؤال الحالي في التاريخ
+    context.user_data["ai_conversation"].append({"role": "user", "content": message})
+
     # إذا كانت جلسة الذكاء الاصطناعي نشطة
-    if context.user_data.get('ai_session', False):  
+    if context.user_data.get('ai_session', False):
         try:
-            # إرسال الطلب إلى OpenAI
+            # إرسال الطلب إلى OpenAI مع تضمين سياق المحادثة السابقة
             response = openai.ChatCompletion.create(
                 model="gpt-3.5-turbo",
                 messages=[
-                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                    {"role": "user", "content": message}
-                ],
+                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}
+                ] + context.user_data["ai_conversation"],  # تضمين المحادثة السابقة
                 max_tokens=300,
                 temperature=0.7
             )
             answer = response.choices[0].message['content'].strip()
+
+            # حفظ الرد في المحادثة
+            context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
 
             # إرسال الإجابة مع أزرار التفاعل
             buttons = [
@@ -253,7 +262,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return  # وقف المعالجة لأن الذكاء الاصطناعي تعامل مع الرسالة
 
     # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
-    # التحقق من طول السؤال
     word_count = len(message.split())
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
@@ -283,6 +291,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     question = message
     context.user_data['current_question'] = question  # تخزين السؤال الحالي في user_data
 
+    # إعداد أزرار الأقسام
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
@@ -293,8 +302,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
-    
 
+    
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -302,15 +311,18 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
     if query.data == 'search_openai':  # بدء جلسة الذكاء الاصطناعي
-       context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
-       await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
-    
+        context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
+        context.user_data["ai_conversation"] = []  # بدء محادثة جديدة
+        await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
+
     elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
         context.user_data['ai_session'] = False  # إنهاء الجلسة
+        context.user_data['ai_conversation'] = []  # حذف التاريخ
         await query.message.reply_text("تم إنهاء البحث بالذكاء الاصطناعي. يمكنك الآن البحث بالطريقة العادية.")
-    
+
     elif query.data == 'new_ai_question':  # بدء جلسة جديدة
         context.user_data['ai_session'] = True  # تفعيل جلسة جديدة
+        context.user_data['ai_conversation'] = []  # حذف التاريخ السابق
         await query.message.reply_text("تم إنهاء الجلسة السابقة. يمكنك الآن كتابة سؤالك الجديد.")
 
 
