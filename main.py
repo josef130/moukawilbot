@@ -231,6 +231,10 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # حفظ السؤال الحالي في التاريخ
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
 
+    # حذف الرسائل القديمة: لتجنب حمل زائد
+    if len(context.user_data["ai_conversation"]) > 10:
+       context.user_data["ai_conversation"].pop(0)
+
     # إذا كانت جلسة الذكاء الاصطناعي نشطة
     if context.user_data.get('ai_session', False):
         try:
