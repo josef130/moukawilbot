@@ -499,49 +499,57 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
     elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
-        try:
-            # التحقق من وجود النص الحالي
-            user_question = context.user_data.get('current_question', None)
-            if not user_question:
-                await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
-                return
-            
-            # التحقق من عدد الكلمات
-            word_count = len(user_question.split())
-            if word_count > 30:  # إذا تجاوز عدد الكلمات 30
-               await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
-               return        
-            
-            # تقييد السؤال بالسياق الجغرافي والموضوعي
-            specialized_prompt = (
-            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي،  منها التسجيل في المقاول الذاتي ، الضرائب ، التأمين ، البنوك ، أفكار و مشاريع"
-            "بالنسبة لمصطلحات مثل 'التصريح بالوجود'، السياق يشير دائمًا إلى التصريح للضرائب في الجزائر"
-            "أنت دليل الكتروني للاجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر ، و المؤسسات الناشئة ، والأعمال في دولة الجزائر فقط. إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، "
-            "الضريبة السنوية على المقاول الذاتي في الجزائر هي 0.5% من رقم الأعمال , و الحد الأدنى للضريبة هي 10000 دينار جزائري"
-            "اشتراك التأمين السنوي للمقاول الذاتي في الجزائر هو ثابث 24000 دينار جزائري مهما كان رقم الأعمال"
+      try:
+        # التحقق من وجود النص الحالي
+        user_question = context.user_data.get('current_question', None)
+        if not user_question:
+            await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
+            return
+
+        # التحقق من عدد الكلمات
+        word_count = len(user_question.split())
+        if word_count > 30:  # إذا تجاوز عدد الكلمات 30
+            await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
+            return
+
+        # تقييد السؤال بالسياق الجغرافي والموضوعي
+        specialized_prompt = (
+            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي، منها التسجيل في المقاول الذاتي، الضرائب، التأمين، البنوك، أفكار ومشاريع."
+            "بالنسبة لمصطلحات مثل 'التصريح بالوجود'، السياق يشير دائمًا إلى التصريح للضرائب في الجزائر."
+            "أنت دليل إلكتروني للإجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر، والمؤسسات الناشئة، والأعمال في دولة الجزائر فقط."
+            "إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، أجب بناءً على السياق."
+            "الضريبة السنوية على المقاول الذاتي في الجزائر هي 0.5% من رقم الأعمال، والحد الأدنى للضريبة هو 10000 دينار جزائري."
+            "اشتراك التأمين السنوي للمقاول الذاتي في الجزائر ثابت 24000 دينار جزائري مهما كان رقم الأعمال."
             "وظيفتك تقديم إجابات دقيقة حسب سياق المحادثة لتوفير أفضل دعم."
-            )
-        
-           # طلب الإجابة من OpenAI
-            response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
-                messages=[
+        )
+
+        # طلب الإجابة من OpenAI
+        response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",
+            messages=[
                 {"role": "system", "content": specialized_prompt},
                 {"role": "user", "content": user_question}
-                ],
-                max_tokens=300,
-                temperature=0.7
-            )
-        
-            # استخراج الإجابة
-            answer = response.choices[0].message['content'].strip()
-        
-            # إرسال الإجابة للمستخدم
-            await query.message.reply_text(answer)
-    
-        except Exception as e:
-            print(f"خطأ في البحث باستخدام OpenAI: {e}")
-            await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+            ],
+            max_tokens=300,
+            temperature=0.7
+        )
+
+        # استخراج الإجابة
+        answer = response.choices[0].message['content'].strip()
+
+        # إرسال الإجابة مع أزرار التفاعل
+        buttons = [
+            [
+                InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'),
+                InlineKeyboardButton("انتهى", callback_data='end_ai_session')
+            ]
+        ]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await query.message.reply_text(answer, reply_markup=reply_markup)
+
+      except Exception as e:
+        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
 
 
 
