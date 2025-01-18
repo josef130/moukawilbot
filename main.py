@@ -484,7 +484,13 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if not user_question:
                 await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
                 return
-        
+            
+            # التحقق من عدد الكلمات
+            word_count = len(user_question.split())
+            if word_count > 30:  # إذا تجاوز عدد الكلمات 30
+               await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
+               return        
+            
         # تقييد السؤال بالسياق الجغرافي والموضوعي
             specialized_prompt = (
             "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي،  منها التسجيل في المقاول الذاتي ، الضرائب ، التأمين ، البنوك ، أفكار و مشاريع"
