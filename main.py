@@ -252,7 +252,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # حفظ الرد في المحادثة
             context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
 
-            # التحقق من عدد الرسائل في المحادثة
+            # حذف الرسائل القديمة: لتجنب حمل زائد
             if len(context.user_data["ai_conversation"]) > 10:
                 context.user_data["ai_conversation"].pop(0)
 
