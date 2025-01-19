@@ -41,6 +41,7 @@ category_mapping = {
 
 # عدادات الإحصائيات
 total_answers = 0
+ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
 popular_questions = {}
 
@@ -81,10 +82,12 @@ def update_section_usage(section):
         section_usage[section] += 1
         print(f"Section usage updated for {section}: {section_usage[section]}")
 
-def increment_answer_count():
-    global total_answers
+def increment_answer_count(is_ai=False):
+    global total_answers, ai_answers_count
     total_answers += 1
-    print(f"Total answers updated: {total_answers}")
+    if is_ai:
+        ai_answers_count += 1
+    print(f"Total answers updated: {total_answers}, AI answers: {ai_answers_count}")
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
@@ -263,6 +266,9 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 temperature=0.7
             )
             answer = response.choices[0].message['content'].strip()
+
+            # تسجيل الإجابة كإجابة باستخدام الذكاء الاصطناعي
+            increment_answer_count(is_ai=True)
 
             # حفظ الرد في المحادثة مباشرة
             context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
@@ -713,10 +719,12 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_count = get_user_count()  # الحصول على عدد المستخدمين
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
-        f"عدد الإجابات المقدمة: {total_answers}\n"
+        f"عدد الإجابات بالبحث العادي: {total_answers - ai_answers_count}\n"
+        f"عدد الإجابات بالبحث بالذكاء الاصطناعي: {ai_answers_count}\n"
         f"الأقسام الأكثر استخدامًا:\n" +
         '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
     )
+
     await update.message.reply_text(stats_message)
 
 # عرض الأسئلة الأكثر شيوعًا
