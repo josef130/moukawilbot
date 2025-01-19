@@ -228,12 +228,12 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = []
 
-    # حفظ السؤال الحالي في التاريخ
+    # حفظ السؤال الحالي في تاريخ المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
 
     # حذف الرسائل القديمة: لتجنب حمل زائد
     if len(context.user_data["ai_conversation"]) > 10:
-       context.user_data["ai_conversation"].pop(0)
+        context.user_data["ai_conversation"].pop(0)
 
     # إذا كانت جلسة الذكاء الاصطناعي نشطة
     if context.user_data.get('ai_session', False):
@@ -249,7 +249,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
             answer = response.choices[0].message['content'].strip()
 
-            # حفظ الرد في المحادثة
+            # حفظ الرد في المحادثة مباشرة
             context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
 
             # حذف الرسائل القديمة: لتجنب حمل زائد
@@ -312,6 +312,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
 
 
+
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -320,7 +321,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if query.data == 'search_openai':  # بدء جلسة الذكاء الاصطناعي
         context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
-        context.user_data["ai_conversation"] = []  # بدء محادثة جديدة
+
+        # التحقق من وجود ai_conversation في user_data أو تهيئته إذا لم يكن موجودًا
+        if "ai_conversation" not in context.user_data:
+            context.user_data["ai_conversation"] = []
+
+        # إضافة السؤال الحالي (إذا كان موجودًا) إلى المحادثة
+        current_question = context.user_data.get('current_question', None)
+        if current_question:
+            context.user_data["ai_conversation"].append({"role": "user", "content": current_question})
+
         await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
 
     elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
@@ -332,6 +342,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data['ai_session'] = True  # تفعيل جلسة جديدة
         context.user_data['ai_conversation'] = []  # حذف التاريخ السابق
         await query.message.reply_text("تم إنهاء الجلسة السابقة. يمكنك الآن كتابة سؤالك الجديد.")
+
 
 
 
