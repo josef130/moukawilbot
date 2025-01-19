@@ -63,18 +63,6 @@ def log_question(question):
     # تحديث قائمة الأسئلة الأكثر شيوعًا
     popular_questions[normalized_question] = question_data['count']
 
-# دالة لتسجيل الأسئلة التي يتم الإجابة عليها بالذكاء الاصطناعي
-def log_question_ai(question):
-    """
-    تسجيل الأسئلة التي يتم الإجابة عليها باستخدام الذكاء الاصطناعي في فيربيز.
-    :param question: نص السؤال
-    """
-    ref = db.reference('logged_questions_ai')
-    normalized_question = normalize_text(question)
-    question_data = ref.child(normalized_question).get() or {'count': 0}
-    question_data['count'] += 1
-    ref.child(normalized_question).set(question_data)
-
 def update_section_usage(section):
     global section_usage
     if section in section_usage:
@@ -250,9 +238,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # إذا كانت جلسة الذكاء الاصطناعي نشطة
     if context.user_data.get('ai_session', False):
         try:
-            # تسجيل السؤال في كل مرة يتم طرحه
-            log_question_ai(message)  # تسجيل السؤال في قاعدة البيانات
-
             # إرسال الطلب إلى OpenAI مع تضمين سياق المحادثة السابقة
             response = openai.ChatCompletion.create(
                 model="gpt-3.5-turbo",
@@ -289,6 +274,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return
+
+    log_question(message)
 
     # تطبيع النص
     normalized_message = normalize_text(message)
@@ -455,28 +442,24 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
-    # البحث في قسم محدد
-    elif query.data in category_mapping:
+    elif query.data in category_mapping:  # البحث في قسم محدد
         selected_category = query.data
+        update_section_usage(selected_category)  # تسجيل استخدام القسم
         question = context.user_data.get('current_question', "")
 
-        # تسجيل السؤال عند اختيار القسم
-        log_question(question)
-
-        # تحديث الإحصائيات
-        update_section_usage(selected_category)
-
-        # عرض رسالة البحث
+        # إخفاء الرسالة الأصلية
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
-        # البحث في Firebase
+        # البحث في القسم المحدد
         results = get_answers_from_firebase(question, selected_category)
         context.user_data['results'] = results
         context.user_data['result_index'] = 0
 
         if results:
+            # عرض الإجابة الأولى
             await display_answer(update, context, results[0])
         else:
+            # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
             google_results = google_search(question)
             context.user_data['google_results'] = google_results
             context.user_data['google_index'] = 0
@@ -484,7 +467,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if google_results:
                 await display_google_answer(update, context, google_results[0])
             else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات.")
+                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
 
 
     elif query.data == 'search_general':  # زر البحث العام
@@ -534,9 +517,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
             return
 
-        # تسجيل السؤال في قاعدة بيانات Firebase
-        log_question_ai(user_question)
-
         # التحقق من عدد الكلمات
         word_count = len(user_question.split())
         if word_count > 30:  # إذا تجاوز عدد الكلمات 30
@@ -545,7 +525,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # تقييد السؤال بالسياق الجغرافي والموضوعي
         specialized_prompt = (
-            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة ومختصرة عن المجالات المتعلقة بالمقاول الذاتي، منها التسجيل في المقاول الذاتي، الضرائب، التأمين، البنوك، أفكار ومشاريع."
+            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي، منها التسجيل في المقاول الذاتي، الضرائب، التأمين، البنوك، أفكار ومشاريع."
             "بالنسبة لمصطلحات مثل 'التصريح بالوجود'، السياق يشير دائمًا إلى التصريح للضرائب في الجزائر."
             "أنت دليل إلكتروني للإجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر، والمؤسسات الناشئة، والأعمال في دولة الجزائر فقط."
             "إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، أجب بناءً على السياق."
@@ -581,7 +561,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
       except Exception as e:
         print(f"خطأ في البحث باستخدام OpenAI: {e}")
         await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
-
 
 
 
