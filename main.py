@@ -242,6 +242,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # التأكد من وجود سجل المحادثة في user_data
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = []
+        increment_answer_count(is_ai=True) # العداد للاجابة الأولى
 
     # حفظ السؤال الحالي في تاريخ المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
@@ -268,7 +269,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             answer = response.choices[0].message['content'].strip()
 
             # تسجيل الإجابة كإجابة باستخدام الذكاء الاصطناعي
-            increment_answer_count(is_ai=True)
+            increment_answer_count(is_ai=True) # العداد بعد الاجابة الثانية
 
             # حفظ الرد في المحادثة مباشرة
             context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
