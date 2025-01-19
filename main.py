@@ -6,6 +6,7 @@ from telegram.ext import Application, CommandHandler, MessageHandler, filters, C
 import re
 from user import add_user_commands
 import openai
+from specialized_prompt import specialized_prompt  # إضافة استيراد
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -549,17 +550,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if word_count > 30:  # إذا تجاوز عدد الكلمات 30
             await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
             return
-
-        # تقييد السؤال بالسياق الجغرافي والموضوعي
-        specialized_prompt = (
-            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة ومختصرة عن المجالات المتعلقة بالمقاول الذاتي، منها التسجيل في المقاول الذاتي، الضرائب، التأمين، البنوك، أفكار ومشاريع."
-            "بالنسبة لمصطلحات مثل 'التصريح بالوجود'، السياق يشير دائمًا إلى التصريح للضرائب في الجزائر."
-            "أنت دليل إلكتروني للإجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر، والمؤسسات الناشئة، والأعمال في دولة الجزائر فقط."
-            "إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، أجب بناءً على السياق."
-            "الضريبة السنوية على المقاول الذاتي في الجزائر هي 0.5% من رقم الأعمال، والحد الأدنى للضريبة هو 10000 دينار جزائري."
-            "اشتراك التأمين السنوي للمقاول الذاتي في الجزائر ثابت 24000 دينار جزائري مهما كان رقم الأعمال."
-            "وظيفتك تقديم إجابات دقيقة حسب سياق المحادثة لتوفير أفضل دعم."
-        )
 
         # طلب الإجابة من OpenAI
         response = openai.ChatCompletion.create(
