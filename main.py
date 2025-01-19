@@ -63,6 +63,18 @@ def log_question(question):
     # تحديث قائمة الأسئلة الأكثر شيوعًا
     popular_questions[normalized_question] = question_data['count']
 
+# دالة لتسجيل الأسئلة التي يتم الإجابة عليها بالذكاء الاصطناعي
+def log_question_ai(question):
+    """
+    تسجيل الأسئلة التي يتم الإجابة عليها باستخدام الذكاء الاصطناعي في فيربيز.
+    :param question: نص السؤال
+    """
+    ref = db.reference('logged_questions_ai')
+    normalized_question = normalize_text(question)
+    question_data = ref.child(normalized_question).get() or {'count': 0}
+    question_data['count'] += 1
+    ref.child(normalized_question).set(question_data)
+
 def update_section_usage(section):
     global section_usage
     if section in section_usage:
@@ -275,8 +287,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return
 
-    log_question(message)
-
     # تطبيع النص
     normalized_message = normalize_text(message)
 
@@ -442,24 +452,28 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
-    elif query.data in category_mapping:  # البحث في قسم محدد
+    # البحث في قسم محدد
+    elif query.data in category_mapping:
         selected_category = query.data
-        update_section_usage(selected_category)  # تسجيل استخدام القسم
         question = context.user_data.get('current_question', "")
 
-        # إخفاء الرسالة الأصلية
+        # تسجيل السؤال عند اختيار القسم
+        log_question(question)
+
+        # تحديث الإحصائيات
+        update_section_usage(selected_category)
+
+        # عرض رسالة البحث
         await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
 
-        # البحث في القسم المحدد
+        # البحث في Firebase
         results = get_answers_from_firebase(question, selected_category)
         context.user_data['results'] = results
         context.user_data['result_index'] = 0
 
         if results:
-            # عرض الإجابة الأولى
             await display_answer(update, context, results[0])
         else:
-            # إذا لم يتم العثور على نتائج في Firebase، البحث في Google
             google_results = google_search(question)
             context.user_data['google_results'] = google_results
             context.user_data['google_index'] = 0
@@ -467,7 +481,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if google_results:
                 await display_google_answer(update, context, google_results[0])
             else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")
+                await query.message.reply_text("لم أتمكن من العثور على معلومات.")
 
 
     elif query.data == 'search_general':  # زر البحث العام
@@ -522,6 +536,8 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if word_count > 30:  # إذا تجاوز عدد الكلمات 30
             await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
             return
+
+        log_question_ai(user_question)  # تسجيل السؤال في القسم logged_questions_ai
 
         # تقييد السؤال بالسياق الجغرافي والموضوعي
         specialized_prompt = (
