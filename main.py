@@ -250,6 +250,9 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # إذا كانت جلسة الذكاء الاصطناعي نشطة
     if context.user_data.get('ai_session', False):
         try:
+            # تسجيل السؤال في كل مرة يتم طرحه
+            log_question_ai(message)  # تسجيل السؤال في قاعدة البيانات
+
             # إرسال الطلب إلى OpenAI مع تضمين سياق المحادثة السابقة
             response = openai.ChatCompletion.create(
                 model="gpt-3.5-turbo",
@@ -531,17 +534,18 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
             return
 
+        # تسجيل السؤال في قاعدة بيانات Firebase
+        log_question_ai(user_question)
+
         # التحقق من عدد الكلمات
         word_count = len(user_question.split())
         if word_count > 30:  # إذا تجاوز عدد الكلمات 30
             await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
             return
 
-        log_question_ai(user_question)  # تسجيل السؤال في القسم logged_questions_ai
-
         # تقييد السؤال بالسياق الجغرافي والموضوعي
         specialized_prompt = (
-            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة و مختصرة عن المجالات المتعلقة بالمقاول الذاتي، منها التسجيل في المقاول الذاتي، الضرائب، التأمين، البنوك، أفكار ومشاريع."
+            "أنت مساعد ذكاء اصطناعي متخصص في تقديم معلومات دقيقة ومختصرة عن المجالات المتعلقة بالمقاول الذاتي، منها التسجيل في المقاول الذاتي، الضرائب، التأمين، البنوك، أفكار ومشاريع."
             "بالنسبة لمصطلحات مثل 'التصريح بالوجود'، السياق يشير دائمًا إلى التصريح للضرائب في الجزائر."
             "أنت دليل إلكتروني للإجابة على التساؤلات حول كل ما يهم المقاول الذاتي في الجزائر، والمؤسسات الناشئة، والأعمال في دولة الجزائر فقط."
             "إذا لم يكن السؤال متصلاً بهذه المجالات أو الدولة، أجب بناءً على السياق."
@@ -577,6 +581,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
       except Exception as e:
         print(f"خطأ في البحث باستخدام OpenAI: {e}")
         await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+
 
 
 
