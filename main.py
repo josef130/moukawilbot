@@ -42,6 +42,7 @@ category_mapping = {
 
 # عدادات الإحصائيات
 total_answers = 0
+google_answers_count = 0
 ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
 popular_questions = {}
@@ -83,12 +84,14 @@ def update_section_usage(section):
         section_usage[section] += 1
         print(f"Section usage updated for {section}: {section_usage[section]}")
 
-def increment_answer_count(is_ai=False):
-    global total_answers, ai_answers_count
+def increment_answer_count(is_ai=False, is_google=False):
+    global total_answers, ai_answers_count, google_answers_count
     total_answers += 1
     if is_ai:
         ai_answers_count += 1
-    print(f"Total answers updated: {total_answers}, AI answers: {ai_answers_count}")
+    if is_google:
+        google_answers_count += 1
+    print(f"Total answers updated: {total_answers}, AI answers: {ai_answers_count}, Google answers: {google_answers_count}")
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
@@ -208,6 +211,7 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
+    global google_answers_count  # تحديث العداد
     log_question(query)  # تسجيل السؤال
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
@@ -215,6 +219,7 @@ def google_search(query):
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
+            increment_answer_count(is_google=True)  # تحديث الإجابات
             return [
                 {
                     'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
@@ -711,7 +716,8 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
         f"عدد الإجابات الكلية: {total_answers}\n"
-        f"عدد الإجابات بالبحث العادي: {total_answers - ai_answers_count}\n"
+        f"عدد الإجابات بالبحث العادي: {total_answers - ai_answers_count - google_answers_count}\n"
+        f"عدد الإجابات بالبحث من جوجل: {google_answers_count}\n"
         f"عدد الإجابات بالبحث بالذكاء الاصطناعي: {ai_answers_count}\n"
         f"الأقسام الأكثر استخدامًا:\n" +
         '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
