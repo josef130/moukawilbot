@@ -243,7 +243,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # التأكد من وجود سجل المحادثة في user_data
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = []
-        increment_answer_count(is_ai=True) # العداد للاجابة الأولى
+        #increment_answer_count(is_ai=True) # العداد للاجابة الأولى
 
     # حفظ السؤال الحالي في تاريخ المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
@@ -710,6 +710,7 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_count = get_user_count()  # الحصول على عدد المستخدمين
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
+        f"عدد الإجابات الكلية: {total_answers}\n"
         f"عدد الإجابات بالبحث العادي: {total_answers - ai_answers_count}\n"
         f"عدد الإجابات بالبحث بالذكاء الاصطناعي: {ai_answers_count}\n"
         f"الأقسام الأكثر استخدامًا:\n" +
