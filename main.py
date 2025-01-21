@@ -78,11 +78,21 @@ def log_question_ai(question):
     question_data['count'] += 1
     ref.child(normalized_question).set(question_data)
 
+# تحديث استخدام الأقسام مع الحفظ إلى Firebase
 def update_section_usage(section):
     global section_usage
     if section in section_usage:
         section_usage[section] += 1
         print(f"Section usage updated for {section}: {section_usage[section]}")
+        save_stats()  # حفظ التغييرات مباشرة في stats_number
+
+# تحميل استخدام الأقسام عند بدء تشغيل التطبيق
+def load_section_usage():
+    global section_usage
+    ref = db.reference('section_usage')
+    saved_usage = ref.get()
+    if saved_usage:
+        section_usage.update(saved_usage)
 
 def increment_answer_count(is_ai=False, is_google=False):
     global total_answers, ai_answers_count, google_answers_count
@@ -91,7 +101,37 @@ def increment_answer_count(is_ai=False, is_google=False):
         ai_answers_count += 1
     if is_google:
         google_answers_count += 1
+    save_stats()  # حفظ الإحصائيات عند كل تحديث
     print(f"Total answers updated: {total_answers}, AI answers: {ai_answers_count}, Google answers: {google_answers_count}")
+
+# حفظ الإحصائيات إلى Firebase
+def save_stats():
+    # حفظ البيانات في stats_number فقط
+    ref = db.reference('stats_number')
+    ref.set({
+        'total_answers': total_answers,
+        'ai_answers_count': ai_answers_count,
+        'google_answers_count': google_answers_count,
+        'section_usage': section_usage  # الاحتفاظ باستخدام الأقسام داخل stats_number
+    })
+
+# استرجاع الإحصائيات من Firebase عند بدء البوت
+def load_stats():
+    global total_answers, ai_answers_count, google_answers_count, section_usage
+    ref = db.reference('stats_number')
+    stats = ref.get()
+
+    # تعيين القيم الافتراضية عند عدم وجود البيانات
+    if stats:
+        total_answers = stats.get('total_answers', 0)
+        ai_answers_count = stats.get('ai_answers_count', 0)
+        google_answers_count = stats.get('google_answers_count', 0)
+        section_usage = stats.get('section_usage', {key: 0 for key in category_mapping.keys()})
+    else:
+        total_answers = 0
+        ai_answers_count = 0
+        google_answers_count = 0
+        section_usage = {key: 0 for key in category_mapping.keys()}
 
 # البحث في جميع أقسام Firebase
 def search_all_categories_from_firebase(question):
@@ -712,7 +752,12 @@ async def send_image(message, image_url):
 
 # عرض الإحصائيات
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_count = get_user_count()  # الحصول على عدد المستخدمين
+    # تحميل الإحصائيات المحدثة من Firebase
+    load_stats()
+    
+    # حساب عدد المستخدمين
+    user_count = get_user_count()
+
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
         f"عدد الإجابات الكلية: {total_answers}\n"
@@ -743,6 +788,10 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # تشغيل البوت
 def main():
+    # تحميل الإحصائيات المحفوظة
+    load_stats()
+    load_section_usage()
+
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
