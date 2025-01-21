@@ -333,7 +333,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         except Exception as e:
             print(f"خطأ في البحث باستخدام OpenAI: {e}")
-            await update.message.reply_text("حدث خطأ أثناء البحث بالذكاء الاصطناعي. حاول مرة أخرى.")
+            await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
         return  # وقف المعالجة لأن الذكاء الاصطناعي تعامل مع الرسالة
 
     # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
@@ -370,7 +370,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
         [InlineKeyboardButton("بحث عام", callback_data='search_general')],
-        [InlineKeyboardButton("بحث بالذكاء الاصطناعي", callback_data='search_openai')]
+        [InlineKeyboardButton("بحث ذكي", callback_data='search_openai')]
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
@@ -763,7 +763,7 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"عدد الإجابات الكلية: {total_answers}\n"
         f"عدد الإجابات بالبحث العادي: {total_answers - ai_answers_count - google_answers_count}\n"
         f"عدد الإجابات بالبحث من جوجل: {google_answers_count}\n"
-        f"عدد الإجابات بالبحث بالذكاء الاصطناعي: {ai_answers_count}\n"
+        f"عدد الإجابات بالبحث الذكي: {ai_answers_count}\n"
         f"الأقسام الأكثر استخدامًا:\n" +
         '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
     )
