@@ -4,6 +4,7 @@ from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
+import asyncio  # مؤقت
 from user import add_user_commands
 import openai
 from specialized_prompt import specialized_prompt  # إضافة استيراد
@@ -747,9 +748,10 @@ async def display_answer(update, context, result):
     # تقسيم النص الطويل إلى أجزاء
     parts = split_message(reply, 1000)
 
-    # إرسال كل جزء من النص بشكل منفصل
+    # إرسال كل جزء من النص بشكل منفصل مع تأخير
     for part in parts:
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
+        await asyncio.sleep(2)  # تأخير لمدة ثانيتين
 
     # إرسال الصورة إذا كانت موجودة
     if result['image_url']:
