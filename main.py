@@ -282,7 +282,7 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await log_user(update)
+    await log_user(update)  # تسجيل المستخدم
     message = update.message.text.strip()
 
     # التأكد من وجود سجل المحادثة في user_data
@@ -292,53 +292,53 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # حفظ السؤال الحالي في تاريخ المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
 
-    # حذف الرسائل القديمة: لتجنب حمل زائد
+    # حذف الرسائل القديمة لتجنب حمل زائد
     if len(context.user_data["ai_conversation"]) > 10:
         context.user_data["ai_conversation"].pop(0)
 
     # إذا كانت جلسة الذكاء الاصطناعي نشطة
     if context.user_data.get('ai_session', False):
         try:
-            # تسجيل السؤال في كل مرة يتم طرحه
             log_question_ai(message)  # تسجيل السؤال في قاعدة البيانات
-
-            # إرسال الطلب إلى OpenAI مع تضمين سياق المحادثة السابقة
             response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
-                messages=[
-                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}
-                ] + context.user_data["ai_conversation"],  # تضمين المحادثة السابقة
+                model="gpt-4o-mini",
+                messages=[{"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة عن المقاول الذاتي و المؤسسات الناشئة في الجزائر."}] +
+                         context.user_data["ai_conversation"],
                 max_tokens=300,
                 temperature=0.7
             )
             answer = response.choices[0].message['content'].strip()
 
-            # تسجيل الإجابة كإجابة باستخدام الذكاء الاصطناعي
-            increment_answer_count(is_ai=True) # العداد بعد الاجابة الثانية
+            # **منع التكرار**:
+            if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
+                return  # تجنب إرسال نفس الرسالة مرتين
+            context.user_data["last_sent_message"] = answer
 
-            # حفظ الرد في المحادثة مباشرة
+            # حفظ الرد في المحادثة
             context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
 
-            # حذف الرسائل القديمة: لتجنب حمل زائد
-            if len(context.user_data["ai_conversation"]) > 10:
-                context.user_data["ai_conversation"].pop(0)
+            # تقسيم النص الطويل إلى أجزاء إذا لزم الأمر
+            parts = split_message(answer, 1000)
 
-            # إرسال الإجابة مع أزرار التفاعل
+            # إعداد الأزرار
             buttons = [
                 [InlineKeyboardButton("انتهى", callback_data='end_ai_session')],
                 [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')]
             ]
             reply_markup = InlineKeyboardMarkup(buttons)
-            await update.message.reply_text(answer, reply_markup=reply_markup)
+
+            # إرسال الرد الكامل مع الأزرار
+            full_reply = "\n".join(parts)
+            await update.message.reply_text(full_reply, reply_markup=reply_markup)
 
         except Exception as e:
             print(f"خطأ في البحث باستخدام OpenAI: {e}")
             await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
-        return  # وقف المعالجة لأن الذكاء الاصطناعي تعامل مع الرسالة
+        return
 
-    # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
+    # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، تابع عملية الرد العادي
     word_count = len(message.split())
-    if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
+    if word_count > 10:  # تحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return
 
@@ -360,10 +360,6 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
         return
 
-    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
-    question = message
-    context.user_data['current_question'] = question  # تخزين السؤال الحالي في user_data
-
     # إعداد أزرار الأقسام
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
@@ -374,9 +370,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
+    # عرض الأزرار للسؤال الحالي
     await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
-
-
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -598,7 +593,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # طلب الإجابة من OpenAI
         response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
+            model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": specialized_prompt},
                 {"role": "user", "content": user_question}
@@ -609,6 +604,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # استخراج الإجابة
         answer = response.choices[0].message['content'].strip()
+
+        # **منع التكرار**:
+        if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
+            return  # تجنب إرسال نفس الرسالة مرتين
+        context.user_data["last_sent_message"] = answer
+
+        # تقسيم الإجابة الطويلة
+        parts = split_message(answer, 1000)
+        for part in parts:
+            await update.message.reply_text(part)
 
         # إرسال الإجابة مع أزرار التفاعل
         buttons = [
@@ -700,7 +705,27 @@ async def display_google_answer(update, context, result):
 
 # تقسيم النصوص الطويلة
 def split_message(message, max_length=4096):
-    return [message[i:i + max_length] for i in range(0, len(message), max_length)]
+    """
+    تقسيم الرسالة إلى أجزاء مع مراعاة التوقف عند نهاية الجمل أو الفقرات.
+    """
+    if len(message) <= max_length:
+        return [message]
+
+    # تقسيم الرسالة عند نقاط التوقف الطبيعية (نهاية الجملة: .!؟)
+    parts = []
+    while len(message) > max_length:
+        split_index = message[:max_length].rfind(".")
+        if split_index == -1:  # إذا لم توجد نقطة توقف، حاول البحث عن مسافة
+            split_index = message[:max_length].rfind(" ")
+        if split_index == -1:  # إذا لم توجد مسافة أيضًا، قسّم النص بشكل قسري
+            split_index = max_length
+        parts.append(message[:split_index + 1].strip())
+        message = message[split_index + 1:].strip()
+
+    # إضافة الجزء الأخير
+    if message:
+        parts.append(message)
+    return parts
 
 # عرض الإجابة
 async def display_answer(update, context, result):
@@ -719,14 +744,18 @@ async def display_answer(update, context, result):
     if result['video_url']:
         reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
 
+    # تقسيم النص الطويل إلى أجزاء
     parts = split_message(reply, 1000)
 
+    # إرسال كل جزء من النص بشكل منفصل
     for part in parts:
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
 
+    # إرسال الصورة إذا كانت موجودة
     if result['image_url']:
         await send_image(update.callback_query.message, result['image_url'])
 
+    # عرض أزرار التفاعل
     buttons = [
         [
             InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
