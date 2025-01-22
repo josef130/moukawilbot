@@ -411,14 +411,18 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
         context.user_data['ai_session'] = False  # إنهاء الجلسة
         context.user_data['ai_conversation'] = []  # حذف التاريخ
+        # إخفاء الأزرار فقط
+        await query.edit_message_reply_markup(reply_markup=None)
+        # إضافة رسالة جديدة لتأكيد انتهاء الجلسة
         await query.message.reply_text("تم إنهاء البحث بالذكاء الاصطناعي. يمكنك الآن البحث بالطريقة العادية.")
 
     elif query.data == 'new_ai_question':  # بدء جلسة جديدة
         context.user_data['ai_session'] = True  # تفعيل جلسة جديدة
         context.user_data['ai_conversation'] = []  # حذف التاريخ السابق
+        # إخفاء الأزرار فقط
+        await query.edit_message_reply_markup(reply_markup=None)
+        # إضافة رسالة جديدة لتأكيد بدء الجلسة الجديدة
         await query.message.reply_text("تم إنهاء الجلسة السابقة. يمكنك الآن كتابة سؤالك الجديد.")
-
-
 
 
     if query.data == 'category10':  # التعامل مع زر "من نحن"
