@@ -405,6 +405,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["ai_conversation"].append({"role": "user", "content": current_question})
             increment_answer_count(is_ai=True) # العداد للاجابة الأولى
 
+        await query.message.delete()  # حذف الرسالة الحالية
         await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
 
     elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
