@@ -305,7 +305,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             # إرسال الطلب إلى OpenAI مع تضمين سياق المحادثة السابقة
             response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+                model="gpt-4o-mini",
                 messages=[
                     {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}
                 ] + context.user_data["ai_conversation"],  # تضمين المحادثة السابقة
@@ -606,7 +606,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # طلب الإجابة من OpenAI
         response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
+            model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": specialized_prompt},
                 {"role": "user", "content": user_question}
