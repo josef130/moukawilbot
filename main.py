@@ -316,7 +316,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # استخراج الإجابة
             answer = response.choices[0].message['content'].strip()
 
-                        # **منع التكرار**:
+            # **منع التكرار**:
             if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
                 return  # تجنب إرسال نفس الرسالة مرتين
             context.user_data["last_sent_message"] = answer
