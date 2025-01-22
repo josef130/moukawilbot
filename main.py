@@ -324,14 +324,14 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # التأكد من وجود سجل المحادثة في user_data
     if "ai_conversation" not in context.user_data:
-        context.user_data["ai_conversation"] = []
+        context.user_data["ai_conversation"] = [{"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}]
 
     # حفظ السؤال الحالي في سجل المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
 
     # حذف الرسائل القديمة لتجنب الحمل الزائد
     if len(context.user_data["ai_conversation"]) > 10:
-        context.user_data["ai_conversation"].pop(0)
+        context.user_data["ai_conversation"].pop(1)  # الحفاظ على رسالة النظام
 
     # إذا كانت جلسة الذكاء الاصطناعي نشطة (تفعيل البحث الذكي)
     if context.user_data.get('ai_session', False):
@@ -347,14 +347,13 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
             )
 
-            # طلب الإجابة من OpenAI
+            # طلب الإجابة من OpenAI مع سياق المحادثة وبيانات Firebase
             response = openai.ChatCompletion.create(
                 model="gpt-4o-mini",
                 messages=[
                     {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                    {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"},
-                    {"role": "user", "content": message}
-                ],
+                    {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"}
+                ] + context.user_data["ai_conversation"],
                 max_tokens=300,
                 temperature=0.7
             )
