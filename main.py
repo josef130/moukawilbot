@@ -281,18 +281,43 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
         message += f"{question}: {data['count']} مرة\n"
     await update.message.reply_text(message)   
 
+def fetch_all_sections_from_firebase():
+    """
+    تقوم بجلب جميع بيانات الأقسام من Firebase
+    """
+    ref = db.reference('questions')  # جذر الأقسام
+    all_data = ref.get()
+    result_data = []
+
+    if isinstance(all_data, dict):
+        for category, questions in all_data.items():
+            if isinstance(questions, dict):
+                for key, value in questions.items():
+                    if 'question' in value and 'answer' in value:
+                        result_data.append({
+                            "category": category_mapping.get(category, 'غير محدد'),
+                            "question": value['question'],
+                            "answer": value['answer'],
+                            "image_url": value.get('image_url', None),
+                            "source_link": value.get('source_link', None),
+                            "video_url": value.get('video_url', None)
+                        })
+    return result_data    
+
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # تسجيل المستخدم والسؤال
     await log_user(update)
     message = update.message.text.strip()
+    message = message.replace('\n', ' ').strip()
 
     # حذف الأزرار من الرسالة السابقة إذا كانت موجودة
     if "last_message_id" in context.user_data:
         try:
             await context.bot.edit_message_reply_markup(
-            chat_id=update.effective_chat.id,
-            message_id=context.user_data["last_message_id"],
-            reply_markup=None
+                chat_id=update.effective_chat.id,
+                message_id=context.user_data["last_message_id"],
+                reply_markup=None
             )
         except Exception as e:
             print(f"تعذر حذف الأزرار: {e}")
@@ -301,25 +326,35 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = []
 
-    # حفظ السؤال الحالي في تاريخ المحادثة
+    # حفظ السؤال الحالي في سجل المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
 
-    # حذف الرسائل القديمة: لتجنب حمل زائد
+    # حذف الرسائل القديمة لتجنب الحمل الزائد
     if len(context.user_data["ai_conversation"]) > 10:
         context.user_data["ai_conversation"].pop(0)
 
-    # إذا كانت جلسة الذكاء الاصطناعي نشطة
+    # إذا كانت جلسة الذكاء الاصطناعي نشطة (تفعيل البحث الذكي)
     if context.user_data.get('ai_session', False):
         try:
-            # تسجيل السؤال في كل مرة يتم طرحه
-            log_question_ai(message)  # تسجيل السؤال في قاعدة البيانات
+            # تسجيل السؤال
+            log_question_ai(message)
 
-            # إرسال الطلب إلى OpenAI مع تضمين سياق المحادثة السابقة
+            # جلب بيانات Firebase لكل الأقسام
+            firebase_data = fetch_all_sections_from_firebase()
+
+            # تحويل بيانات Firebase إلى نص مناسب لتمريره إلى OpenAI
+            firebase_context = "\n".join(
+                [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
+            )
+
+            # طلب الإجابة من OpenAI
             response = openai.ChatCompletion.create(
                 model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}
-                ] + context.user_data["ai_conversation"],  # تضمين المحادثة السابقة
+                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                    {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"},
+                    {"role": "user", "content": message}
+                ],
                 max_tokens=300,
                 temperature=0.7
             )
@@ -327,47 +362,40 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # استخراج الإجابة
             answer = response.choices[0].message['content'].strip()
 
-            # **منع التكرار**:
+            # منع تكرار إرسال نفس الإجابة
             if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
                 return  # تجنب إرسال نفس الرسالة مرتين
             context.user_data["last_sent_message"] = answer
 
-            # تسجيل الإجابة كإجابة باستخدام الذكاء الاصطناعي
-            increment_answer_count(is_ai=True) # العداد بعد الاجابة الثانية
-
-            # حفظ الرد في المحادثة مباشرة
-            context.user_data["ai_conversation"].append({"role": "assistant", "content": answer})
-
-            # حذف الرسائل القديمة: لتجنب حمل زائد
-            if len(context.user_data["ai_conversation"]) > 10:
-                context.user_data["ai_conversation"].pop(0)
+            # تسجيل الإجابة
+            increment_answer_count(is_ai=True)
 
             # إرسال الإجابة مع أزرار التفاعل
             buttons = [
-                [InlineKeyboardButton("انتهى", callback_data='end_ai_session')],
-                [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')]
+                [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')],
+                [InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
             ]
             reply_markup = InlineKeyboardMarkup(buttons)
 
-            # حفظ معرّف الرسالة بعد إرسالها
+            # إرسال الرسالة وحفظ معرّفها
             sent_message = await update.message.reply_text(answer, reply_markup=reply_markup)
             context.user_data["last_message_id"] = sent_message.message_id
 
         except Exception as e:
-            print(f"خطأ في البحث باستخدام OpenAI: {e}")
+            print(f"خطأ أثناء استخدام OpenAI: {e}")
             await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
-        return  # وقف المعالجة لأن الذكاء الاصطناعي تعامل مع الرسالة
-
+        return
+    
     # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
     word_count = len(message.split())
-    if word_count > 10:  # التحقق إذا كان السؤال طويلًا جدًا
+    if word_count > 50:  # التحقق إذا كان السؤال طويلًا جدًا
         await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
         return
 
-    # تطبيع النص
+    # تطبيع النص للتعامل مع الأسئلة المتكررة والتحيات
     normalized_message = normalize_text(message)
 
-    # جلب البيانات من Firebase
+    # جلب بيانات التحيات والأسئلة الشائعة
     greetings = get_greetings()
     faqs = get_faqs()
 
@@ -382,11 +410,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
         return
 
-    # متابعة العملية العادية إذا لم تكن تحية أو سؤال متكرر
-    question = message
-    context.user_data['current_question'] = question  # تخزين السؤال الحالي في user_data
-
-    # إعداد أزرار الأقسام
+    # عرض الأزرار لاختيار القسم أو البحث الذكي
+    context.user_data['current_question'] = message
     category_buttons = [
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
         [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
@@ -396,9 +421,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     reply_markup = InlineKeyboardMarkup(category_buttons)
 
-    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه:", reply_markup=reply_markup)
-
-
+    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه أو فعّل البحث الذكي:", reply_markup=reply_markup)
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -622,18 +645,32 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # التحقق من عدد الكلمات
         word_count = len(user_question.split())
-        if word_count > 30:  # إذا تجاوز عدد الكلمات 30
+        if word_count > 50:  # إذا تجاوز عدد الكلمات 30
             if query.message:
                 await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
             else:
                 await query.edit_message_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
             return
 
-        # طلب الإجابة من OpenAI
+        # جلب بيانات الأقسام من Firebase
+        firebase_data = fetch_all_sections_from_firebase()
+
+        # التحقق من وجود بيانات في Firebase
+        if not firebase_data:
+            await query.message.reply_text("لا توجد بيانات متاحة في قاعدة البيانات. يرجى التحقق لاحقًا.")
+            return
+
+        # صياغة بيانات Firebase في قالب نصي
+        firebase_context = "\n".join(
+            [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
+        )
+
+        # إرسال الطلب إلى OpenAI
         response = openai.ChatCompletion.create(
             model="gpt-4o-mini",
             messages=[
-                {"role": "system", "content": specialized_prompt},
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"},
                 {"role": "user", "content": user_question}
             ],
             max_tokens=300,
@@ -662,15 +699,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             sent_message = await query.message.reply_text(answer, reply_markup=reply_markup)
         else:
             sent_message = await query.edit_message_text(answer, reply_markup=reply_markup)
-        
+
         context.user_data["last_message_id"] = sent_message.message_id
 
       except Exception as e:
-        print(f"خطأ في البحث باستخدام OpenAI: {e}")
+        print(f"خطأ أثناء استخدام OpenAI: {e}")
         if query.message:
             await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
         else:
             await query.edit_message_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+
 
 
 
@@ -722,6 +760,29 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.delete()
         # إرسال رسالة شكر
         await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
+
+def fetch_all_sections_from_firebase():
+    """
+    تقوم بجلب جميع بيانات الأقسام من Firebase
+    """
+    ref = db.reference('questions')  # جذر الأقسام
+    all_data = ref.get()
+    result_data = []
+
+    if isinstance(all_data, dict):
+        for category, questions in all_data.items():
+            if isinstance(questions, dict):
+                for key, value in questions.items():
+                    if 'question' in value and 'answer' in value:
+                        result_data.append({
+                            "category": category_mapping.get(category, 'غير محدد'),
+                            "question": value['question'],
+                            "answer": value['answer'],
+                            "image_url": value.get('image_url', None),
+                            "source_link": value.get('source_link', None),
+                            "video_url": value.get('video_url', None)
+                        })
+    return result_data       
 
 async def display_google_answer(update, context, result):
     snippet = result['snippet']
