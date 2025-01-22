@@ -286,6 +286,17 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     message = update.message.text.strip()
 
+    # حذف الأزرار من الرسالة السابقة إذا كانت موجودة
+    if "last_message_id" in context.user_data:
+        try:
+            await context.bot.edit_message_reply_markup(
+            chat_id=update.effective_chat.id,
+            message_id=context.user_data["last_message_id"],
+            reply_markup=None
+            )
+        except Exception as e:
+            print(f"تعذر حذف الأزرار: {e}")
+
     # التأكد من وجود سجل المحادثة في user_data
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = []
@@ -337,7 +348,10 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')]
             ]
             reply_markup = InlineKeyboardMarkup(buttons)
-            await update.message.reply_text(answer, reply_markup=reply_markup)
+
+            # حفظ معرّف الرسالة بعد إرسالها
+            sent_message = await update.message.reply_text(answer, reply_markup=reply_markup)
+            context.user_data["last_message_id"] = sent_message.message_id
 
         except Exception as e:
             print(f"خطأ في البحث باستخدام OpenAI: {e}")
@@ -597,7 +611,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # التحقق من وجود النص الحالي
         user_question = context.user_data.get('current_question', None)
         if not user_question:
-            await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
+            if query.message:
+                await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
+            else:
+                await query.edit_message_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
             return
 
         # تسجيل السؤال في قاعدة بيانات Firebase
@@ -606,7 +623,10 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # التحقق من عدد الكلمات
         word_count = len(user_question.split())
         if word_count > 30:  # إذا تجاوز عدد الكلمات 30
-            await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
+            if query.message:
+                await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
+            else:
+                await query.edit_message_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
             return
 
         # طلب الإجابة من OpenAI
@@ -636,15 +656,21 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ]
         ]
         reply_markup = InlineKeyboardMarkup(buttons)
-        await query.message.reply_text(answer, reply_markup=reply_markup)
+
+        # حفظ معرّف الرسالة بعد إرسالها
+        if query.message:
+            sent_message = await query.message.reply_text(answer, reply_markup=reply_markup)
+        else:
+            sent_message = await query.edit_message_text(answer, reply_markup=reply_markup)
+        
+        context.user_data["last_message_id"] = sent_message.message_id
 
       except Exception as e:
         print(f"خطأ في البحث باستخدام OpenAI: {e}")
-        await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
-
-
-
-
+        if query.message:
+            await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
+        else:
+            await query.edit_message_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
 
 
 
