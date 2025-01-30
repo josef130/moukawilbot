@@ -1,13 +1,14 @@
 import requests
 import firebase_admin
 from firebase_admin import credentials, db
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 import re
 import openai
-import asyncio  # مؤقت
+import asyncio
 from user import add_user_commands
-from specialized_prompt import specialized_prompt  # إضافة استيراد
+from specialized_prompt import specialized_prompt
+from media_utils import send_images_slideshow
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -25,6 +26,33 @@ TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبد�
 # استبدل بمفتاح OpenAI الخاص بك
 OPENAI_API_KEY = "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"
 openai.api_key = OPENAI_API_KEY
+
+# عرض الإجابة بالذكاء الاصطناعي
+async def display_ai_answer(update, context, answer, sources, image_url, video_url):
+    reply = f"{answer}\n"
+    
+    # إرسال الرد قبل الأزرار
+    await update.message.reply_text(reply, parse_mode='HTML')
+    
+    # إرسال الصورة إذا توفرت
+    if image_url:
+        await send_image(update.message, image_url)
+    
+    # عرض أزرار التفاعل
+    buttons = [
+        [
+            InlineKeyboardButton("المصدر", callback_data='show_sources'),
+            InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'),
+            InlineKeyboardButton("انتهى", callback_data='end_ai_session')
+        ]
+    ]
+    reply_markup = InlineKeyboardMarkup(buttons)
+    await update.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
+    # حفظ المصادر في context.user_data لعرضها لاحقًا
+    context.user_data['sources'] = sources
+    context.user_data['video_url'] = video_url
+    context.user_data['image_url'] = image_url
 
 # خريطة الأقسام
 category_mapping = {
@@ -69,10 +97,6 @@ def log_question(question):
 
 # دالة لتسجيل الأسئلة التي يتم الإجابة عليها بالذكاء الاصطناعي
 def log_question_ai(question):
-    """
-    تسجيل الأسئلة التي يتم الإجابة عليها باستخدام الذكاء الاصطناعي في فيربيز.
-    :param question: نص السؤال
-    """
     ref = db.reference('logged_questions_ai')
     normalized_question = normalize_text(question)
     question_data = ref.child(normalized_question).get() or {'count': 0}
@@ -85,7 +109,7 @@ def update_section_usage(section):
     if section in section_usage:
         section_usage[section] += 1
         print(f"Section usage updated for {section}: {section_usage[section]}")
-        save_stats()  # حفظ التغييرات مباشرة في stats_number
+        save_stats()
 
 # تحميل استخدام الأقسام عند بدء تشغيل التطبيق
 def load_section_usage():
@@ -102,18 +126,17 @@ def increment_answer_count(is_ai=False, is_google=False):
         ai_answers_count += 1
     if is_google:
         google_answers_count += 1
-    save_stats()  # حفظ الإحصائيات عند كل تحديث
+    save_stats()
     print(f"Total answers updated: {total_answers}, AI answers: {ai_answers_count}, Google answers: {google_answers_count}")
 
 # حفظ الإحصائيات إلى Firebase
 def save_stats():
-    # حفظ البيانات في stats_number فقط
     ref = db.reference('stats_number')
     ref.set({
         'total_answers': total_answers,
         'ai_answers_count': ai_answers_count,
         'google_answers_count': google_answers_count,
-        'section_usage': section_usage  # الاحتفاظ باستخدام الأقسام داخل stats_number
+        'section_usage': section_usage
     })
 
 # استرجاع الإحصائيات من Firebase عند بدء البوت
@@ -122,7 +145,6 @@ def load_stats():
     ref = db.reference('stats_number')
     stats = ref.get()
 
-    # تعيين القيم الافتراضية عند عدم وجود البيانات
     if stats:
         total_answers = stats.get('total_answers', 0)
         ai_answers_count = stats.get('ai_answers_count', 0)
@@ -165,7 +187,6 @@ async def log_user(update: Update):
     user_id = update.message.from_user.id
     user = update.message.from_user
 
-    # استخراج البيانات الجديدة
     new_data = {
         'first_name': user.first_name or "unknown",
         'last_name': user.last_name or "unknown",
@@ -174,15 +195,12 @@ async def log_user(update: Update):
         'added_at': update.message.date.isoformat()
     }
 
-    # إعداد مرجع Firebase
     ref = db.reference(f'bot_users/{user_id}')
     current_data = ref.get()
 
-    # إذا لم يكن المستخدم موجودًا، يتم الإضافة مباشرة
     if not current_data:
         ref.set(new_data)
     else:
-        # تحديث فقط عند وجود تغييرات
         updated_data = {key: value for key, value in new_data.items() if current_data.get(key) != value}
         if updated_data:
             ref.update(updated_data)
@@ -206,7 +224,7 @@ def get_faqs():
 # البحث في Firebase
 def get_answers_from_firebase(question, category):
     ref = db.reference('questions')
-    category_data = ref.child(category).get()  # البحث في القسم المحدد
+    category_data = ref.child(category).get()
     results = []
 
     normalized_question = normalize_text(question)
@@ -217,9 +235,8 @@ def get_answers_from_firebase(question, category):
                 normalized_db_question = normalize_text(value['question'])
                 normalized_db_answer = normalize_text(value['answer'])
 
-                # ترتيب الأولوية في البحث
-                if normalized_question in normalized_db_question:  # أولوية البحث في السؤال
-                    results.insert(0, {  # أولوية عالية
+                if normalized_question in normalized_db_question:
+                    results.insert(0, {
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
@@ -227,10 +244,10 @@ def get_answers_from_firebase(question, category):
                         'source_link': value.get('source_link', None),
                         'video_url': value.get('video_url', None)
                     })
-                elif 'tags' in value:  # البحث في الوسوم
+                elif 'tags' in value:
                     normalized_db_tags = [normalize_text(tag) for tag in value['tags']]
                     if normalized_question in normalized_db_tags:
-                        results.append({  # أولوية متوسطة
+                        results.append({
                             'question': value['question'],
                             'answer': value['answer'],
                             'category': category_mapping.get(category, 'غير محدد'),
@@ -238,8 +255,8 @@ def get_answers_from_firebase(question, category):
                             'source_link': value.get('source_link', None),
                             'video_url': value.get('video_url', None)
                         })
-                elif normalized_question in normalized_db_answer:  # البحث في الإجابة
-                    results.append({  # أولوية منخفضة
+                elif normalized_question in normalized_db_answer:
+                    results.append({
                         'question': value['question'],
                         'answer': value['answer'],
                         'category': category_mapping.get(category, 'غير محدد'),
@@ -252,15 +269,15 @@ def get_answers_from_firebase(question, category):
 
 # البحث في Google
 def google_search(query):
-    global google_answers_count  # تحديث العداد
-    log_question(query)  # تسجيل السؤال
+    global google_answers_count
+    log_question(query)
     url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
     response = requests.get(url)
 
     if response.status_code == 200:
         data = response.json()
         if 'items' in data:
-            increment_answer_count(is_google=True)  # تحديث الإجابات
+            increment_answer_count(is_google=True)
             return [
                 {
                     'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
@@ -282,10 +299,7 @@ async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(message)   
 
 def fetch_all_sections_from_firebase():
-    """
-    تقوم بجلب جميع بيانات الأقسام من Firebase
-    """
-    ref = db.reference('questions')  # جذر الأقسام
+    ref = db.reference('questions')
     all_data = ref.get()
     result_data = []
 
@@ -306,12 +320,20 @@ def fetch_all_sections_from_firebase():
 
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # تسجيل المستخدم والسؤال
     await log_user(update)
     message = update.message.text.strip()
     message = message.replace('\n', ' ').strip()
 
-    # حذف الأزرار من الرسالة السابقة إذا كانت موجودة
+    # البحث عن الإجابة في Firebase
+    firebase_data = fetch_all_sections_from_firebase()
+
+    # البحث عن السؤال في قاعدة البيانات
+    result = None
+    for data in firebase_data:
+        if normalize_text(message) in normalize_text(data['question']) or normalize_text(message) in normalize_text(data['answer']):
+            result = data
+            break  # أخذ أول نتيجة تطابق البحث
+
     if "last_message_id" in context.user_data:
         try:
             await context.bot.edit_message_reply_markup(
@@ -322,105 +344,73 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception as e:
             print(f"تعذر حذف الأزرار: {e}")
 
-    # التأكد من وجود سجل المحادثة في user_data
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = [{"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}]
 
-    # حفظ السؤال الحالي في سجل المحادثة
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
 
-    # حذف الرسائل القديمة لتجنب الحمل الزائد
     if len(context.user_data["ai_conversation"]) > 10:
-        context.user_data["ai_conversation"].pop(1)  # الحفاظ على رسالة النظام
+        context.user_data["ai_conversation"].pop(1)
 
-    # إذا كانت جلسة الذكاء الاصطناعي نشطة (تفعيل البحث الذكي)
-    if context.user_data.get('ai_session', False):
-        try:
-            # تسجيل السؤال
-            log_question_ai(message)
+    try:
+        log_question_ai(message)
 
-            # جلب بيانات Firebase لكل الأقسام
-            firebase_data = fetch_all_sections_from_firebase()
+        # جلب البيانات من Firebase
+        firebase_data = fetch_all_sections_from_firebase()
 
-            # تحويل بيانات Firebase إلى نص مناسب لتمريره إلى OpenAI
-            firebase_context = "\n".join(
+        # البحث عن البيانات المتعلقة بالسؤال في Firebase
+        related_data = []
+        for data in firebase_data:
+            if normalize_text(message) in normalize_text(data['question']) or normalize_text(message) in normalize_text(data['answer']):
+                related_data.append(data)
+
+        # تحويل بيانات Firebase إلى نص مناسب لتمريره إلى OpenAI
+        firebase_context = "\n".join(
                 [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
-            )
+        )
 
-            # طلب الإجابة من OpenAI مع سياق المحادثة وبيانات Firebase
-            response = openai.ChatCompletion.create(
-                model="gpt-4o-mini",
-                messages=[
-                    {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                    {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"}
-                ] + context.user_data["ai_conversation"],
-                max_tokens=300,
-                temperature=0.7
-            )
+        # إرسال الطلب إلى OpenAI
+        response = openai.ChatCompletion.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
+                {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"}
+            ] + context.user_data["ai_conversation"],
+            max_tokens=300,
+            temperature=0.7
+        )
 
-            # استخراج الإجابة
-            answer = response.choices[0].message['content'].strip()
+        answer = response.choices[0].message['content'].strip()
 
-            # منع تكرار إرسال نفس الإجابة
-            if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
-                return  # تجنب إرسال نفس الرسالة مرتين
-            context.user_data["last_sent_message"] = answer
-
-            # تسجيل الإجابة
-            increment_answer_count(is_ai=True)
-
-            # إرسال الإجابة مع أزرار التفاعل
-            buttons = [
-                [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')],
-                [InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
-            ]
-            reply_markup = InlineKeyboardMarkup(buttons)
-
-            # إرسال الرسالة وحفظ معرّفها
-            sent_message = await update.message.reply_text(answer, reply_markup=reply_markup)
-            context.user_data["last_message_id"] = sent_message.message_id
-
-        except Exception as e:
-            print(f"خطأ أثناء استخدام OpenAI: {e}")
-            await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
-        return
-    
-    # إذا لم تكن جلسة الذكاء الاصطناعي نشطة، التعامل مع الأسئلة العادية
-    word_count = len(message.split())
-    if word_count > 50:  # التحقق إذا كان السؤال طويلًا جدًا
-        await update.message.reply_text("سؤالك يبدو طويلًا أو معقدًا. حاول تبسيط السؤال أو كتابة الموضوع الرئيسي.")
-        return
-
-    # تطبيع النص للتعامل مع الأسئلة المتكررة والتحيات
-    normalized_message = normalize_text(message)
-
-    # جلب بيانات التحيات والأسئلة الشائعة
-    greetings = get_greetings()
-    faqs = get_faqs()
-
-    # التحقق من الأسئلة المتكررة
-    for faq_question, faq_answer in faqs.items():
-        if normalize_text(faq_question) in normalized_message:
-            await update.message.reply_text(faq_answer)
+        if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
             return
+        context.user_data["last_sent_message"] = answer
 
-    # التحقق من التحيات
-    if normalized_message in greetings:
-        await update.message.reply_text("وعليكم السلام! كيف يمكنني مساعدتك؟ 😊")
-        return
+        increment_answer_count(is_ai=True)
 
-    # عرض الأزرار لاختيار القسم أو البحث الذكي
-    context.user_data['current_question'] = message
-    category_buttons = [
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[:4]],
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[4:8]],
-        [InlineKeyboardButton(category_mapping[key], callback_data=key) for key in list(category_mapping.keys())[8:11]],
-        [InlineKeyboardButton("بحث عام", callback_data='search_general')],
-        [InlineKeyboardButton("بحث ذكي", callback_data='search_openai')]
-    ]
-    reply_markup = InlineKeyboardMarkup(category_buttons)
+        # إرسال الإجابة النصية أولاً
+        sent_message = await update.message.reply_text(answer, parse_mode='HTML')
 
-    await update.message.reply_text("من فضلك اختر القسم الذي تريد البحث فيه أو فعّل البحث الذكي:", reply_markup=reply_markup)
+        # حفظ المصادر في context.user_data لعرضها لاحقًا
+        context.user_data['sources'] = [data['source_link'] for data in related_data if data.get('source_link')]
+        context.user_data['video_urls'] = [data['video_url'] for data in related_data if data.get('video_url')]
+        context.user_data['image_urls'] = [data['image_url'] for data in related_data if data.get('image_url')]
+
+        # عرض أزرار التفاعل
+        buttons = [
+            [InlineKeyboardButton("المصدر", callback_data='show_sources')],
+            [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')],
+            [InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
+        ]
+        reply_markup = InlineKeyboardMarkup(buttons)
+
+        # إرسال الأزرار بعد النص والصور
+        await update.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+
+    except Exception as e:
+        print(f"خطأ أثناء استخدام OpenAI: {e}")
+        await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
+
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -428,40 +418,40 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
-    if query.data == 'search_openai':  # بدء جلسة الذكاء الاصطناعي
-        context.user_data['ai_session'] = True  # تفعيل جلسة الذكاء الاصطناعي
+    if query.data == 'show_sources':
+        sources = context.user_data.get('sources', [])
+        video_urls = context.user_data.get('video_urls', [])
+        image_urls = context.user_data.get('image_urls', [])
 
-        # التحقق من وجود ai_conversation في user_data أو تهيئته إذا لم يكن موجودًا
-        if "ai_conversation" not in context.user_data:
-            context.user_data["ai_conversation"] = []
+        reply = "**المصادر والمراجع:**\n"
+        if sources:
+            reply += "\n".join([f"- <a href='{src}'>رابط المصدر {i+1}</a>" for i, src in enumerate(sources[:3])])
+        
+        if video_urls:
+            reply += "\n\n**الفيديوهات المرفقة:**\n"
+            reply += "\n".join([f"- <a href='{url}'>رابط الفيديو {i+1}</a>" for i, url in enumerate(video_urls[:3])])
+        
+        # إرسال الصور كـ slideshow أو صورة واحدة
+        if image_urls:
+            await send_images_slideshow(query.message, image_urls)
+        
+        await query.message.reply_text(reply, parse_mode='HTML')
 
-        # إضافة السؤال الحالي (إذا كان موجودًا) إلى المحادثة
-        current_question = context.user_data.get('current_question', None)
-        if current_question:
-            context.user_data["ai_conversation"].append({"role": "user", "content": current_question})
-            increment_answer_count(is_ai=True) # العداد للاجابة الأولى
-
-        await query.message.delete()  # حذف الرسالة الحالية
-        await query.message.reply_text("تم تفعيل البحث باستخدام الذكاء الاصطناعي. اكتب سؤالك.")
-
-    elif query.data == 'end_ai_session':  # إنهاء جلسة الذكاء الاصطناعي
-        context.user_data['ai_session'] = False  # إنهاء الجلسة
-        context.user_data['ai_conversation'] = []  # حذف التاريخ
-        # إخفاء الأزرار فقط
+    elif query.data == 'new_ai_question':
+        context.user_data['ai_session'] = True
+        context.user_data['ai_conversation'] = []
         await query.edit_message_reply_markup(reply_markup=None)
-        # إضافة رسالة جديدة لتأكيد انتهاء الجلسة
-        await query.message.reply_text("تم إنهاء البحث بالذكاء الاصطناعي. يمكنك الآن البحث بالطريقة العادية.")
-
-    elif query.data == 'new_ai_question':  # بدء جلسة جديدة
-        context.user_data['ai_session'] = True  # تفعيل جلسة جديدة
-        context.user_data['ai_conversation'] = []  # حذف التاريخ السابق
-        # إخفاء الأزرار فقط
-        await query.edit_message_reply_markup(reply_markup=None)
-        # إضافة رسالة جديدة لتأكيد بدء الجلسة الجديدة
         await query.message.reply_text("تم إنهاء الجلسة السابقة. يمكنك الآن كتابة سؤالك الجديد.")
 
+    elif query.data == 'end_ai_session':
+        context.user_data['ai_session'] = False
+        context.user_data['ai_conversation'] = []
+        await query.edit_message_reply_markup(reply_markup=None)
+        await query.message.reply_text("إذا احتجت أي شيء في المستقبل، لا تتردد في العودة! 😊 موفق في عملك. 🚀")
 
-    if query.data == 'category10':  # التعامل مع زر "من نحن"
+                                       
+
+    elif query.data == 'category10':
         ref = db.reference('questions/category10/category10_question1')
         data = ref.get()
 
@@ -475,19 +465,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if source_link:
                 reply += f"\nالمصدر: <a href='{source_link}'>رابط المصدر</a>"
 
-            # تقسيم النص إذا كان طويلًا
             parts = split_message(reply, 1000)
             for part in parts:
                 await query.message.reply_text(part, parse_mode='HTML')
 
-            # إرسال الصورة إذا كانت موجودة
             if image_url:
                 await send_image(query.message, image_url)
         else:
             await query.message.reply_text("تعذر العثور على المعلومات الخاصة بقسم 'من نحن'.")
 
-
-    elif query.data == 'category11':  # التعامل مع زر "اتصل بنا"
+    elif query.data == 'category11':
         buttons = [
             [
                 InlineKeyboardButton("البريد الإلكتروني", callback_data='email'),
@@ -497,22 +484,19 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.reply_text("اختر طريقة الاتصال بالدعم:", reply_markup=reply_markup)
 
-    elif query.data == 'email':  # التعامل مع خيار "البريد الإلكتروني"
+    elif query.data == 'email':
         await query.message.reply_text("للتواصل عبر البريد الإلكتروني، يمكنك إرسال رسالة إلى: moukawil.info@gmail.com")
 
+    elif query.data == 'support':
+        ref = db.reference('experts')
+        experts_data = ref.get()
 
- 
-    elif query.data == 'support':  # التعامل مع خيار "التواصل مع خبير"
-    # جلب بيانات المستشارين من Firebase
-      ref = db.reference('experts')
-      experts_data = ref.get()
-
-      if experts_data:
-        has_experts = False  # متغير لتعقب ما إذا كان هناك مستشارون مرئيون
-        for expert_id, expert_info in experts_data.items():
-            if expert_info.get("visible", False):  # عرض فقط المستشارين المرئيين
-                has_experts = True
-                name = expert_info.get("name", "خبير")
+        if experts_data:
+            has_experts = False
+            for expert_id, expert_info in experts_data.items():
+                if expert_info.get("visible", False):
+                    has_experts = True
+                    name = expert_info.get("name", "خبير")
                 telegram_link = expert_info.get("telegram_link", "#")
                 description = expert_info.get("description", "بدون وصف")
                 photo_url = expert_info.get("photo_url", None)
@@ -548,7 +532,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # إرسال رسالة إذا لم يكن هناك مستشارون مرئيون
         if not has_experts:
             await query.message.reply_text("لا يوجد مستشارون مرئيون في الوقت الحالي.")
-      else:
+        else:
         # إرسال رسالة عند تعذر جلب البيانات من Firebase
           await query.message.reply_text("تعذر جلب قائمة المستشارين.")
  
@@ -625,90 +609,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await display_google_answer(update, context, google_results[0])
             else:
                 await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")     
-
-
-
-    elif query.data == 'search_openai':  # زر البحث بالذكاء الاصطناعي
-      try:
-        # التحقق من وجود النص الحالي
-        user_question = context.user_data.get('current_question', None)
-        if not user_question:
-            if query.message:
-                await query.message.reply_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
-            else:
-                await query.edit_message_text("لم يتم العثور على سؤال. يرجى كتابة سؤالك أولاً.")
-            return
-
-        # تسجيل السؤال في قاعدة بيانات Firebase
-        log_question_ai(user_question)
-
-        # التحقق من عدد الكلمات
-        word_count = len(user_question.split())
-        if word_count > 50:  # إذا تجاوز عدد الكلمات 30
-            if query.message:
-                await query.message.reply_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
-            else:
-                await query.edit_message_text("عذرًا، السؤال يحتوي على أكثر من 30 كلمة. يرجى تبسيط السؤال.")
-            return
-
-        # جلب بيانات الأقسام من Firebase
-        firebase_data = fetch_all_sections_from_firebase()
-
-        # التحقق من وجود بيانات في Firebase
-        if not firebase_data:
-            await query.message.reply_text("لا توجد بيانات متاحة في قاعدة البيانات. يرجى التحقق لاحقًا.")
-            return
-
-        # صياغة بيانات Firebase في قالب نصي
-        firebase_context = "\n".join(
-            [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
-        )
-
-        # إرسال الطلب إلى OpenAI
-        response = openai.ChatCompletion.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."},
-                {"role": "system", "content": f"هذه قائمة البيانات المحدثة التي يمكن البحث فيها:\n\n{firebase_context}"},
-                {"role": "user", "content": user_question}
-            ],
-            max_tokens=300,
-            temperature=0.7
-        )
-
-        # استخراج الإجابة
-        answer = response.choices[0].message['content'].strip()
-
-        # **منع التكرار**:
-        if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
-            return  # تجنب إرسال نفس الرسالة مرتين
-        context.user_data["last_sent_message"] = answer
-
-        # إرسال الإجابة مع أزرار التفاعل
-        buttons = [
-            [
-                InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'),
-                InlineKeyboardButton("انتهى", callback_data='end_ai_session')
-            ]
-        ]
-        reply_markup = InlineKeyboardMarkup(buttons)
-
-        # حفظ معرّف الرسالة بعد إرسالها
-        if query.message:
-            sent_message = await query.message.reply_text(answer, reply_markup=reply_markup)
-        else:
-            sent_message = await query.edit_message_text(answer, reply_markup=reply_markup)
-
-        context.user_data["last_message_id"] = sent_message.message_id
-
-      except Exception as e:
-        print(f"خطأ أثناء استخدام OpenAI: {e}")
-        if query.message:
-            await query.message.reply_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
-        else:
-            await query.edit_message_text("حدث خطأ أثناء محاولة البحث. يرجى المحاولة لاحقًا.")
-
-
 
 
     elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
@@ -853,9 +753,21 @@ async def display_answer(update, context, result):
         await update.callback_query.message.reply_text(part, parse_mode='HTML')
         await asyncio.sleep(2)  # تأخير لمدة ثانيتين
 
-    # إرسال الصورة إذا كانت موجودة
-    if result['image_url']:
-        await send_image(update.callback_query.message, result['image_url'])
+    # البحث عن الإجابة في Firebase
+    firebase_data = fetch_all_sections_from_firebase()
+
+    # البحث عن السؤال في قاعدة البيانات
+    result = None
+    for data in firebase_data:
+        if normalize_text(message) in normalize_text(data['question']) or normalize_text(message) in normalize_text(data['answer']):
+            result = data
+            break  # أخذ أول نتيجة تطابق البحث
+
+    # التحقق من أن `result` يحتوي على بيانات قبل محاولة الوصول إلى `image_url`
+    if result:
+        image_urls = [result['image_url']] if 'image_url' in result and result['image_url'] else []
+        if image_urls:
+            await send_images_slideshow(update.message, image_urls)
 
     # عرض أزرار التفاعل
     buttons = [
@@ -880,6 +792,31 @@ async def send_image(message, image_url):
             await message.reply_text("تعذر تحميل الصورة.")
     except Exception as e:
         await message.reply_text(f"حدث خطأ أثناء تحميل الصورة: {e}")
+
+async def send_images_slideshow(message, image_urls):
+    """
+    إرسال الصور كمجموعة (سلايد شو) أو صورة تلو الأخرى مع أزرار تحكم.
+    """
+    if not image_urls:
+        await message.reply_text("لم يتم العثور على صور مرفقة.")
+        return
+    
+    if len(image_urls) > 1:
+        media = []
+        for url in image_urls:
+            response = requests.get(url)
+            if response.status_code == 200:
+                media.append(InputMediaPhoto(response.content))
+        if media:
+            await message.reply_media_group(media)
+        else:
+            await message.reply_text("تعذر تحميل الصور.")
+    else:
+        response = requests.get(image_urls[0])
+        if response.status_code == 200:
+            await message.reply_photo(photo=response.content)
+        else:
+            await message.reply_text("تعذر تحميل الصورة.")
 
 # عرض الإحصائيات
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -912,7 +849,12 @@ async def popular_questions_command(update: Update, context: ContextTypes.DEFAUL
 # أوامر بدء البوت
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)  # تسجيل المستخدم
-    await update.message.reply_text("مرحبًا! اكتب سؤالك.")
+    
+    # الحصول على اسم المستخدم
+    user_name = update.message.from_user.first_name
+    
+    # إرسال الرسالة المعدلة
+    await update.message.reply_text(f"السلام عليكم {user_name}, كيف يمكنني مساعدتك اليوم؟")
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
