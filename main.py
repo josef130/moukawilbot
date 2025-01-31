@@ -38,16 +38,17 @@ async def display_ai_answer(update, context, answer, sources, image_url, video_u
     # إرسال الصورة إذا توفرت
     if image_url:
         await send_image(update.message, image_url)
-    
-    # عرض أزرار التفاعل
-    buttons = [
-        [
-        [InlineKeyboardButton("المصدر", callback_data='show_sources')],
-        [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'), InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
+
+        # عرض أزرار التفاعل
+        reply_buttons = [
+            [InlineKeyboardButton("📚 المصدر", callback_data='show_sources')],
+            [InlineKeyboardButton("🔄 سؤال آخر", callback_data='new_ai_question'), InlineKeyboardButton("🚫 انتهى", callback_data='end_ai_session')]
         ]
-    ]
-    reply_markup = InlineKeyboardMarkup(buttons)
-    await update.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+        reply_markup = InlineKeyboardMarkup(reply_buttons)
+        sent_message = await update.message.reply_text("خيارات إضافية متاحة لك:", reply_markup=reply_markup)
+
+        # حفظ معرف الرسالة ليتم حذفها لاحقًا عند سؤال جديد
+        context.user_data["last_message_id"] = sent_message.message_id
 
     # حفظ المصادر في context.user_data لعرضها لاحقًا
     context.user_data['sources'] = sources
@@ -72,7 +73,7 @@ category_mapping = {
 # عدادات الإحصائيات
 total_answers = 0
 google_answers_count = 0
-ai_answers_count = 0
+open_ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
 popular_questions = {}
 
@@ -120,39 +121,39 @@ def load_section_usage():
         section_usage.update(saved_usage)
 
 def increment_answer_count(is_ai=False, is_google=False):
-    global total_answers, ai_answers_count, google_answers_count
+    global total_answers, open_ai_answers_count, google_answers_count
     total_answers += 1
     if is_ai:
-        ai_answers_count += 1
+        open_ai_answers_count += 1
     if is_google:
         google_answers_count += 1
     save_stats()
-    print(f"Total answers updated: {total_answers}, AI answers: {ai_answers_count}, Google answers: {google_answers_count}")
+    print(f"Total answers updated: {total_answers}, AI answers: {open_ai_answers_count}, Google answers: {google_answers_count}")
 
 # حفظ الإحصائيات إلى Firebase
 def save_stats():
     ref = db.reference('stats_number')
     ref.set({
         'total_answers': total_answers,
-        'ai_answers_count': ai_answers_count,
+        'open_ai_answers_count': open_ai_answers_count,
         'google_answers_count': google_answers_count,
         'section_usage': section_usage
     })
 
 # استرجاع الإحصائيات من Firebase عند بدء البوت
 def load_stats():
-    global total_answers, ai_answers_count, google_answers_count, section_usage
+    global total_answers, open_ai_answers_count, google_answers_count, section_usage
     ref = db.reference('stats_number')
     stats = ref.get()
 
     if stats:
         total_answers = stats.get('total_answers', 0)
-        ai_answers_count = stats.get('ai_answers_count', 0)
+        open_ai_answers_count = stats.get('open_ai_answers_count', 0)
         google_answers_count = stats.get('google_answers_count', 0)
         section_usage = stats.get('section_usage', {key: 0 for key in category_mapping.keys()})
     else:
         total_answers = 0
-        ai_answers_count = 0
+        open_ai_answers_count = 0
         google_answers_count = 0
         section_usage = {key: 0 for key in category_mapping.keys()}
 
@@ -325,13 +326,17 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = message.replace('\n', ' ').strip()
 
     # إرسال رسالة أولية "جاري الإجابة..."
-    loading_message = await update.message.reply_text("جاري الإجابة.")
+    loading_message = await update.message.reply_text("🟢🟢🟢🟢")
 
     # تحديث الرسالة بإضافة نقاط متزايدة لتوضيح المعالجة
     previous_text = ""  # متغير لحفظ النص السابق
-    for i in range(1, 5):  # عدد التحديثات
+    # تحديث الرسالة بإضافة نقاط متزايدة لتوضيح المعالجة
+    previous_text = ""  # متغير لحفظ النص السابق
+    num_balls = 5  # عدد الكرات المبدئي
+
+    for i in range(5):  # عدد التحديثات (يمكنك زيادته حسب الحاجة)
         await asyncio.sleep(1.5)  # انتظار 1.5 ثانية
-        new_text = f"جاري الإجابة{'.' * i}"  # إضافة نقاط متزايدة
+        new_text = "🟢" * (num_balls + i)  # إضافة كرة جديدة في كل تحديث
 
         if new_text != previous_text:  # تحديث فقط إذا تغير النص
             try:
@@ -350,15 +355,15 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
             result = data
             break  # أخذ أول نتيجة تطابق البحث
 
+    # حذف الرسالة السابقة التي تحتوي على الأزرار إن وجدت
     if "last_message_id" in context.user_data:
         try:
-            await context.bot.edit_message_reply_markup(
+            await context.bot.delete_message(
                 chat_id=update.effective_chat.id,
-                message_id=context.user_data["last_message_id"],
-                reply_markup=None
+                message_id=context.user_data["last_message_id"]
             )
         except Exception as e:
-            print(f"تعذر حذف الأزرار: {e}")
+            print(f"تعذر حذف الرسالة السابقة: {e}")
 
     if "ai_conversation" not in context.user_data:
         context.user_data["ai_conversation"] = [{"role": "system", "content": "أنت مساعد ذكي يقدم إجابات دقيقة وموجزة."}]
@@ -408,14 +413,15 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data['image_urls'] = [data['image_url'] for data in related_data if data.get('image_url')]
 
         # عرض أزرار التفاعل
-        buttons = [
-        [InlineKeyboardButton("المصدر", callback_data='show_sources')],
-        [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'), InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
+        reply_buttons = [
+            [InlineKeyboardButton("📚 المصدر", callback_data='show_sources')],
+            [InlineKeyboardButton("🔄 سؤال آخر", callback_data='new_ai_question'), InlineKeyboardButton("🚫 انتهى", callback_data='end_ai_session')]
         ]
-        reply_markup = InlineKeyboardMarkup(buttons)
+        reply_markup = InlineKeyboardMarkup(reply_buttons)
+        sent_message = await update.message.reply_text("خيارات إضافية متاحة لك:", reply_markup=reply_markup)
 
-        # إرسال الأزرار بعد النص والصور
-        await update.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
+        # حفظ معرف الرسالة ليتم حذفها لاحقًا عند سؤال جديد
+        context.user_data["last_message_id"] = sent_message.message_id
 
     except Exception as e:
         print(f"خطأ أثناء استخدام OpenAI: {e}")
@@ -836,9 +842,9 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
         f"عدد الإجابات الكلية: {total_answers}\n"
-        f"عدد الإجابات بالبحث العادي: {total_answers - ai_answers_count - google_answers_count}\n"
+        f"عدد الإجابات بالبحث العادي: {total_answers - open_ai_answers_count - google_answers_count}\n"
         f"عدد الإجابات بالبحث من جوجل: {google_answers_count}\n"
-        f"عدد الإجابات بالبحث الذكي: {ai_answers_count}\n"
+        f"إجابات أوبن أي: {open_ai_answers_count}\n"
         f"الأقسام الأكثر استخدامًا:\n" +
         '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
     )
