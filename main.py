@@ -3,6 +3,7 @@ import firebase_admin
 from firebase_admin import credentials, db
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
+import telegram
 import re
 import openai
 import asyncio
@@ -324,6 +325,22 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.message.text.strip()
     message = message.replace('\n', ' ').strip()
 
+    # إرسال رسالة أولية "جاري الإجابة..."
+    loading_message = await update.message.reply_text("جاري الإجابة.")
+
+    # تحديث الرسالة بإضافة نقاط متزايدة لتوضيح المعالجة
+    previous_text = ""  # متغير لحفظ النص السابق
+    for i in range(1, 5):  # عدد التحديثات
+        await asyncio.sleep(1.5)  # انتظار 1.5 ثانية
+        new_text = f"جاري الإجابة{'.' * i}"  # إضافة نقاط متزايدة
+
+        if new_text != previous_text:  # تحديث فقط إذا تغير النص
+            try:
+                await loading_message.edit_text(new_text)
+                previous_text = new_text
+            except telegram.error.BadRequest:
+                pass  # تجاهل الخطأ إذا لم يتمكن من التعديل
+
     # البحث عن الإجابة في Firebase
     firebase_data = fetch_all_sections_from_firebase()
 
@@ -355,18 +372,12 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_question_ai(message)
 
-        # جلب البيانات من Firebase
-        firebase_data = fetch_all_sections_from_firebase()
-
         # البحث عن البيانات المتعلقة بالسؤال في Firebase
-        related_data = []
-        for data in firebase_data:
-            if normalize_text(message) in normalize_text(data['question']) or normalize_text(message) in normalize_text(data['answer']):
-                related_data.append(data)
+        related_data = [data for data in firebase_data if normalize_text(message) in normalize_text(data['question']) or normalize_text(message) in normalize_text(data['answer'])]
 
         # تحويل بيانات Firebase إلى نص مناسب لتمريره إلى OpenAI
         firebase_context = "\n".join(
-                [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
+            [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
         )
 
         # إرسال الطلب إلى OpenAI
@@ -384,12 +395,13 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if "last_sent_message" in context.user_data and context.user_data["last_sent_message"] == answer:
             return
-        context.user_data["last_sent_message"] = answer
+
+        context.user_data["last_sent_message"] = answer  # تحديث الإجابة الأخيرة
+
+        await loading_message.edit_text(answer, parse_mode='HTML')  # إرسال الإجابة فقط مرة واحدة
+
 
         increment_answer_count(is_ai=True)
-
-        # إرسال الإجابة النصية أولاً
-        sent_message = await update.message.reply_text(answer, parse_mode='HTML')
 
         # حفظ المصادر في context.user_data لعرضها لاحقًا
         context.user_data['sources'] = [data['source_link'] for data in related_data if data.get('source_link')]
@@ -725,9 +737,6 @@ def split_message(message, max_length=4096):
     if message:
         parts.append(message)
     return parts
-
-# عرض الإجابة
-import asyncio  # تأكد من استيراد asyncio
 
 async def display_answer(update, context, result):
     global total_answers  # استخدم المتغير العام
