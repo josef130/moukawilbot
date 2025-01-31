@@ -65,6 +65,7 @@ async def redeem_voucher(user_id, code, update, context):
     await update.message.reply_text("❌ القسيمة غير صحيحة.")
     await show_recharge_options(update)
 
+
 async def show_recharge_options(update):
     """عرض خيارات إعادة الشحن"""
     keyboard = [
