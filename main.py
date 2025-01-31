@@ -42,9 +42,8 @@ async def display_ai_answer(update, context, answer, sources, image_url, video_u
     # عرض أزرار التفاعل
     buttons = [
         [
-            InlineKeyboardButton("المصدر", callback_data='show_sources'),
-            InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'),
-            InlineKeyboardButton("انتهى", callback_data='end_ai_session')
+        [InlineKeyboardButton("المصدر", callback_data='show_sources')],
+        [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'), InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
         ]
     ]
     reply_markup = InlineKeyboardMarkup(buttons)
@@ -410,9 +409,8 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # عرض أزرار التفاعل
         buttons = [
-            [InlineKeyboardButton("المصدر", callback_data='show_sources')],
-            [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question')],
-            [InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
+        [InlineKeyboardButton("المصدر", callback_data='show_sources')],
+        [InlineKeyboardButton("سؤال آخر", callback_data='new_ai_question'), InlineKeyboardButton("انتهى", callback_data='end_ai_session')]
         ]
         reply_markup = InlineKeyboardMarkup(buttons)
 
