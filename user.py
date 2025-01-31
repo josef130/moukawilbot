@@ -54,6 +54,21 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         # عرض سجل العمليات كمثال (السجل غير مضاف في هذا الإصدار)
         await query.edit_message_text("سجل العمليات الخاص بك فارغ حاليًا.")
 
+# خصم النقاط عند طرح سؤال
+async def deduct_points(user_id, points=10):
+    user_ref = db.reference(f'bot_users/{user_id}/balance')
+    current_balance = user_ref.get()
+
+    if current_balance is None:
+        return None  # لا يوجد بيانات للمستخدم (يجب إنشاء حساب)
+
+    if current_balance < points:
+        return -1  # إشارة إلى أن الرصيد غير كافٍ
+
+    new_balance = current_balance - points
+    user_ref.set(new_balance)
+    return new_balance
+
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
     application.add_handler(CommandHandler("balance", get_balance))

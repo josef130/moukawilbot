@@ -10,6 +10,8 @@ import asyncio
 from user import add_user_commands
 from specialized_prompt import specialized_prompt
 from media_utils import send_images_slideshow
+from user import deduct_points  # استيراد وظيفة خصم النقاط
+from user import show_account_dashboard  # استيراد دالة عرض الحساب
 
 # تحميل ملف JSON الخاص بـ serviceAccountKey
 cred = credentials.Certificate('serviceAccountKey.json')
@@ -322,6 +324,14 @@ def fetch_all_sections_from_firebase():
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
+
+    user_id = update.message.from_user.id
+    new_balance = await deduct_points(user_id)
+    if new_balance == -1:
+        await update.message.reply_text("رصيدك غير كافٍ لطرح السؤال. يرجى إعادة شحن رصيدك.")
+        await show_account_dashboard(update, context)  # استدعاء لوحة الحساب
+        return  # إيقاف تنفيذ باقي الكود
+
     message = update.message.text.strip()
     message = message.replace('\n', ' ').strip()
 
