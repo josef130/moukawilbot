@@ -910,12 +910,13 @@ def main():
     application.add_handler(CommandHandler("popular", popular_questions_command))
     application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
-
+    
     # إضافة handlers الخاصة بـ user.py قبل CallbackQueryHandler العام
     add_user_commands(application)
-
+    
+    # إضافة CallbackQueryHandler العام بعد add_user_commands
     application.add_handler(CallbackQueryHandler(button, pattern="^(show_sources|new_ai_question|end_ai_session|category\d+|search_general|next_answer|google_next_answer|end|google_end|email|support)$"))
-
+    
     application.run_polling()
 
 if __name__ == '__main__':

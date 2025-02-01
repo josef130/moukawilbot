@@ -68,10 +68,10 @@ async def redeem_voucher(user_id, code, update, context):
 async def show_recharge_options(update):
     """عرض خيارات إعادة الشحن"""
     keyboard = [
-        [InlineKeyboardButton("🔄 الشحن اليدوي عبر الإدارة", callback_data="manual_recharge")],
-        [InlineKeyboardButton("🎟️ قسيمة شراء", callback_data="voucher_recharge")],
-        [InlineKeyboardButton("💳 الدفع الإلكتروني", callback_data="online_payment")],
-        [InlineKeyboardButton("🔙 العودة", callback_data="back_to_dashboard")]
+            [InlineKeyboardButton("🔄 الشحن اليدوي عبر الإدارة", callback_data="manual_recharge")],
+            [InlineKeyboardButton("🎟️ قسيمة شراء", callback_data="voucher_recharge")],
+            [InlineKeyboardButton("🎁 تحويل النقاط", callback_data="transfer_points")],
+            [InlineKeyboardButton("❌ خروج", callback_data="exit")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text("🔹 اختر طريقة إعادة الشحن:", reply_markup=reply_markup)

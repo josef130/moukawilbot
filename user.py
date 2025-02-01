@@ -5,6 +5,7 @@ from firebase_admin import db
 import datetime  # لاستعمال الوقت والتاريخ الحالي
 
 DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
+ADMIN_ID = 6642423029  # استبدل هذا بالمعرف الفعلي للمدير
 
 # مساعدة التسجيل والتحقق من وجود المستخدم
 async def ensure_user_exists(user_id):
@@ -103,7 +104,20 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         await query.edit_message_text("🔹 اختر طريقة إعادة الشحن:", reply_markup=reply_markup)
 
     elif query.data == "manual_recharge":
-        await query.edit_message_text("🔹 يرجى التواصل مع الإدارة لإعادة شحن رصيدك.")
+        user = update.effective_user
+        message_to_admin = (
+        f"🔔 طلب شحن يدوي:\n"
+        f"👤 المستخدم: {user.full_name}\n"
+        f"📜 المعرف: @{user.username}\n"
+        f"🆔 ID: {user.id}\n"
+        f"يرغب في إعادة شحن رصيده يدويًا."
+        )
+        try:
+            await context.bot.send_message(chat_id=ADMIN_ID, text=message_to_admin)
+            await query.edit_message_text("✅ تم إرسال طلبك إلى الإدارة. سيتم التواصل معك قريبًا.")
+        except (BadRequest, Forbidden) as e:
+            await query.edit_message_text("❌ حدث خطأ أثناء إرسال طلبك. يرجى المحاولة لاحقًا.")
+
 
     elif query.data == "voucher_recharge":
         await query.edit_message_text("🎟️ من فضلك , أدخل كود القسيمة:")
@@ -133,6 +147,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["receiver_username"] = username
         context.user_data["waiting_for_username"] = False
         context.user_data["waiting_for_points"] = True
+        context.user_data["failed_attempts"] = 0  # إعادة تعيين عدد المحاولات الخاطئة
         try:
             await update.message.reply_text(f"🔹 أدخل عدد النقاط التي تريد إرسالها إلى {username}:")
         except (BadRequest, Forbidden) as e:
@@ -143,11 +158,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             points = int(update.message.text)
             if points <= 0:
-                await update.message.reply_text("❌ عدد النقاط يجب أن يكون أكبر من الصفر.")
-                return
-
+                raise ValueError("عدد النقاط يجب أن يكون أكبر من الصفر.")
+            
             context.user_data["points_to_transfer"] = points
             context.user_data["waiting_for_points"] = False
+            context.user_data["failed_attempts"] = 0  # إعادة تعيين عدد المحاولات الخاطئة
 
             # تأكيد عملية التحويل
             keyboard = [
@@ -160,7 +175,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except (BadRequest, Forbidden) as e:
                 await update.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
         except ValueError:
-            await update.message.reply_text("❌ الرجاء إدخال عدد صحيح للنقاط.")
+            # زيادة عدد المحاولات الخاطئة
+            context.user_data["failed_attempts"] = context.user_data.get("failed_attempts", 0) + 1
+            if context.user_data["failed_attempts"] >= 3:
+                await update.message.reply_text("❌ لقد تجاوزت الحد المسموح به من المحاولات الخاطئة. سيتم العودة إلى وضع البحث بالذكاء الاصطناعي.")
+                context.user_data.clear()  # إعادة تعيين حالة المستخدم
+                # هنا يمكنك إضافة الكود اللازم للعودة إلى وضع البحث بالذكاء الاصطناعي
+            else:
+                await update.message.reply_text(f"❌ الإدخال غير صالح. لديك {3 - context.user_data['failed_attempts']} محاولات متبقية. الرجاء إدخال عدد صحيح موجب للنقاط.")
         return
 
     # إذا لم يكن المستخدم في وضع انتظار، يتم تجاهل الرسالة هنا
