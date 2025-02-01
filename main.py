@@ -7,7 +7,7 @@ import telegram
 import re
 import openai
 import asyncio
-from user import add_user_commands, handle_account_buttons, handle_message, confirm_transfer, cancel_transfer 
+from user import add_user_commands, handle_message
 from specialized_prompt import specialized_prompt
 from media_utils import send_images_slideshow
 from user import deduct_points  # استيراد وظيفة خصم النقاط
@@ -910,11 +910,8 @@ def main():
     application.add_handler(CommandHandler("popular", popular_questions_command))
     application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
-    application.add_handler(CallbackQueryHandler(confirm_transfer, pattern="^confirm_transfer$"))
-    application.add_handler(CallbackQueryHandler(cancel_transfer, pattern="^cancel_transfer$"))
-    application.add_handler(CallbackQueryHandler(handle_account_buttons))
-    application.add_handler(CallbackQueryHandler(button))
     add_user_commands(application)
+    application.add_handler(CallbackQueryHandler(button))
     application.run_polling()
 
 if __name__ == '__main__':
