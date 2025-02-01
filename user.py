@@ -1,7 +1,6 @@
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import CommandHandler, CallbackContext, CallbackQueryHandler, Application
 from firebase_admin import db, initialize_app, credentials
-from datetime import datetime
 
 DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
 
@@ -13,7 +12,18 @@ async def ensure_user_exists(user_id):
     if not user_data:
         user_data = {
             'balance': DEFAULT_BALANCE,
-            'history': {}  # إضافة حقل history كقاموس فارغ
+        }
+        user_ref.set(user_data)
+    return user_data
+
+# مساعدة التسجيل والتحقق من وجود المستخدم
+async def ensure_user_exists(user_id):
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get()
+    
+    if not user_data:
+        user_data = {
+            'balance': DEFAULT_BALANCE,
         }
         user_ref.set(user_data)
     return user_data
@@ -26,7 +36,7 @@ async def get_balance(update: Update, context: CallbackContext):
     balance = user_data.get('balance', 0)
     await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة")
 
-# عرض لوحة الحساب الشخصي
+# لوحة الحساب الشخصي
 async def show_account_dashboard(update: Update, context: CallbackContext):
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
@@ -75,13 +85,11 @@ async def view_history(update: Update, context: CallbackContext):
         await query.message.reply_text("❌ بنية البيانات غير صحيحة. يرجى التحقق من Firebase.")
         return
 
-    await query.message.reply_text(history_message)
+    await query.message.reply_text(history_message)    
 
 # التعامل مع أزرار لوحة الحساب الشخصي
 async def handle_account_buttons(update: Update, context: CallbackContext):
     query = update.callback_query
-    await query.answer()  # إعلام المستخدم بأن الطلب تم استلامه
-
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
 
@@ -114,12 +122,11 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         await show_account_dashboard(update, context)  # العودة إلى القائمة الرئيسية
 
     elif query.data == "view_history":
-        await view_history(update, context)  # عرض سجل العمليات
+        await view_history(update, context)  # عرض سجل العمليات    
 
 # خصم النقاط عند طرح سؤال
 async def deduct_points(user_id, points=10):
     user_ref = db.reference(f'bot_users/{user_id}/balance')
-    history_ref = db.reference(f'bot_users/{user_id}/history')
     current_balance = user_ref.get()
 
     if current_balance is None:
@@ -130,16 +137,6 @@ async def deduct_points(user_id, points=10):
 
     new_balance = current_balance - points
     user_ref.set(new_balance)
-
-    # تسجيل العملية في السجل
-    history_entry = {
-        'date': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        'type': 'خصم نقاط',
-        'points': -points,
-        'description': 'تم خصم النقاط لطرح سؤال'
-    }
-    history_ref.push().set(history_entry)  # استخدام push() لإضافة عنصر جديد
-
     return new_balance
 
 # إضافة الأوامر إلى البوت
