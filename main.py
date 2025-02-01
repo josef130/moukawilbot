@@ -7,7 +7,7 @@ import telegram
 import re
 import openai
 import asyncio
-from user import add_user_commands, handle_account_buttons
+from user import add_user_commands, handle_account_buttons, handle_message, confirm_transfer, cancel_transfer 
 from specialized_prompt import specialized_prompt
 from media_utils import send_images_slideshow
 from user import deduct_points  # استيراد وظيفة خصم النقاط
@@ -23,7 +23,7 @@ firebase_admin.initialize_app(cred, {
 # إعداد المتغيرات البيئية
 API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key الخاص بك
 CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
-TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
+TELEGRAM_TOKEN = '7267640407:AAFj9zz6DiOXFUqyiCGExNrD5aT97myv1_c'  # استبدل بـ Token الخاص بك
 # TELEGRAM_TOKEN TEST : 7267640407:AAFj9zz6DiOXFUqyiCGExNrD5aT97myv1_c
 # TELEGRAM_TOKEN LIVE : 7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY
 
@@ -325,6 +325,11 @@ def fetch_all_sections_from_firebase():
 # التعامل مع الرسائل
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
+
+    # التحقق مما إذا كان المستخدم في وضع انتظار لتحويل النقاط أو إدخال قسيمة
+    if context.user_data.get("waiting_for_username") or context.user_data.get("waiting_for_points"):
+        await handle_message(update, context)  # توجيه الرسائل المتعلقة بتحويل النقاط إلى handle_message
+        return  # إيقاف تنفيذ باقي الكود إذا كان المستخدم في وضع انتظار
 
     # التحقق مما إذا كان المستخدم في وضع إدخال قسيمة
     if context.user_data.get("waiting_for_voucher"):
@@ -905,6 +910,8 @@ def main():
     application.add_handler(CommandHandler("popular", popular_questions_command))
     application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
+    application.add_handler(CallbackQueryHandler(confirm_transfer, pattern="^confirm_transfer$"))
+    application.add_handler(CallbackQueryHandler(cancel_transfer, pattern="^cancel_transfer$"))
     application.add_handler(CallbackQueryHandler(handle_account_buttons))
     application.add_handler(CallbackQueryHandler(button))
     add_user_commands(application)

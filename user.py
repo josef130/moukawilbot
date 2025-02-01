@@ -1,20 +1,10 @@
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import CommandHandler, CallbackContext, CallbackQueryHandler, Application
-from firebase_admin import db, initialize_app, credentials
+from telegram.ext import CommandHandler, CallbackContext, CallbackQueryHandler, Application, MessageHandler, filters, ContextTypes
+from telegram.error import BadRequest, Forbidden
+from firebase_admin import db
+import datetime  # لاستعمال الوقت والتاريخ الحالي
 
 DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
-
-# مساعدة التسجيل والتحقق من وجود المستخدم
-async def ensure_user_exists(user_id):
-    user_ref = db.reference(f'bot_users/{user_id}')
-    user_data = user_ref.get()
-    
-    if not user_data:
-        user_data = {
-            'balance': DEFAULT_BALANCE,
-        }
-        user_ref.set(user_data)
-    return user_data
 
 # مساعدة التسجيل والتحقق من وجود المستخدم
 async def ensure_user_exists(user_id):
@@ -55,37 +45,45 @@ async def show_account_dashboard(update: Update, context: CallbackContext):
 # عرض سجل العمليات
 async def view_history(update: Update, context: CallbackContext):
     query = update.callback_query
-    await query.answer()  # إعلام المستخدم بأن الطلب تم استلامه
+    await query.answer()
 
     user_id = update.effective_user.id
     user_ref = db.reference(f'bot_users/{user_id}/history')
     history = user_ref.get()
 
     if not history:
-        await query.message.reply_text("❌ لا يوجد سجل عمليات حتى الآن.")
+        try:
+            await query.message.reply_text("❌ لا يوجد سجل عمليات حتى الآن.")
+        except (BadRequest, Forbidden) as e:
+            await query.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
         return
 
     history_message = "📜 سجل العمليات:\n\n"
 
     # التحقق من أن history هي قائمة من القواميس
     if isinstance(history, dict):
-        for entry_id, entry in history.items():
-            if isinstance(entry, dict):  # التأكد من أن كل عنصر هو قاموس
-                entry_date = entry.get('date', 'غير معروف')
-                entry_type = entry.get('type', 'غير معروف')
-                entry_points = entry.get('points', 0)
-                entry_description = entry.get('description', 'لا يوجد وصف')
+        for entry_id, entry in sorted(history.items(), key=lambda x: x[1].get('date', ''), reverse=True):
+            entry_date = entry.get('date', 'غير معروف')
+            entry_type = entry.get('type', 'غير معروف')
+            entry_points = entry.get('points', 0)
+            entry_description = entry.get('description', 'لا يوجد وصف')
 
-                history_message += f"📅 التاريخ: {entry_date}\n"
-                history_message += f"📝 النوع: {entry_type}\n"
-                history_message += f"💰 النقاط: {entry_points}\n"
-                history_message += f"📄 الوصف: {entry_description}\n"
-                history_message += "------------------------\n"
+            history_message += f"📅 التاريخ: {entry_date}\n"
+            history_message += f"📝 النوع: {entry_type}\n"
+            history_message += f"💰 النقاط: {entry_points}\n"
+            history_message += f"📄 الوصف: {entry_description}\n"
+            history_message += "------------------------\n"
     else:
-        await query.message.reply_text("❌ بنية البيانات غير صحيحة. يرجى التحقق من Firebase.")
+        try:
+            await query.message.reply_text("❌ بنية البيانات غير صحيحة. يرجى التحقق من Firebase.")
+        except (BadRequest, Forbidden) as e:
+            await query.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
         return
 
-    await query.message.reply_text(history_message)    
+    try:
+        await query.message.reply_text(history_message)
+    except (BadRequest, Forbidden) as e:
+        await query.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
 
 # التعامل مع أزرار لوحة الحساب الشخصي
 async def handle_account_buttons(update: Update, context: CallbackContext):
@@ -98,7 +96,7 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         keyboard = [
             [InlineKeyboardButton("🔄 الشحن اليدوي عبر الإدارة", callback_data="manual_recharge")],
             [InlineKeyboardButton("🎟️ قسيمة شراء", callback_data="voucher_recharge")],
-            [InlineKeyboardButton("💳 الدفع الإلكتروني", callback_data="online_payment")],
+            [InlineKeyboardButton("🎁 تحويل النقاط", callback_data="transfer_points")],
             [InlineKeyboardButton("❌ خروج", callback_data="exit")]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
@@ -122,7 +120,130 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         await show_account_dashboard(update, context)  # العودة إلى القائمة الرئيسية
 
     elif query.data == "view_history":
-        await view_history(update, context)  # عرض سجل العمليات    
+        await view_history(update, context)  # عرض سجل العمليات
+
+    elif query.data == "transfer_points":
+        await query.edit_message_text("🔹 أدخل اسم المستخدم الذي تريد الإرسال إليه:")
+        context.user_data["waiting_for_username"] = True  # تفعيل وضع انتظار اسم المستخدم
+
+# طلب اسم المستخدم وعدد النقاط
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if context.user_data.get("waiting_for_username"):
+        username = update.message.text
+        context.user_data["receiver_username"] = username
+        context.user_data["waiting_for_username"] = False
+        context.user_data["waiting_for_points"] = True
+        try:
+            await update.message.reply_text(f"🔹 أدخل عدد النقاط التي تريد إرسالها إلى {username}:")
+        except (BadRequest, Forbidden) as e:
+            await update.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
+        return
+
+    elif context.user_data.get("waiting_for_points"):
+        try:
+            points = int(update.message.text)
+            if points <= 0:
+                await update.message.reply_text("❌ عدد النقاط يجب أن يكون أكبر من الصفر.")
+                return
+
+            context.user_data["points_to_transfer"] = points
+            context.user_data["waiting_for_points"] = False
+
+            # تأكيد عملية التحويل
+            keyboard = [
+                [InlineKeyboardButton("✅ تأكيد", callback_data="confirm_transfer")],
+                [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_transfer")]
+            ]
+            reply_markup = InlineKeyboardMarkup(keyboard)
+            try:
+                await update.message.reply_text(f"🔹 هل أنت متأكد من أنك تريد إرسال {points} نقطة إلى {context.user_data['receiver_username']}؟", reply_markup=reply_markup)
+            except (BadRequest, Forbidden) as e:
+                await update.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
+        except ValueError:
+            await update.message.reply_text("❌ الرجاء إدخال عدد صحيح للنقاط.")
+        return
+
+    # إذا لم يكن المستخدم في وضع انتظار، يتم تجاهل الرسالة هنا
+    # لأن handle_question في main.py سيتعامل معها
+
+# تأكيد عملية التحويل
+async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    user_id = update.effective_user.id
+    sender_username = update.effective_user.username
+    receiver_username = context.user_data.get("receiver_username")
+    points_to_transfer = context.user_data.get("points_to_transfer")
+
+    if not receiver_username or not points_to_transfer:
+        await query.edit_message_text("❌ بيانات التحويل غير مكتملة. يرجى المحاولة مرة أخرى.")
+        return
+
+    if sender_username == receiver_username:
+        await query.edit_message_text("❌ لا يمكنك تحويل النقاط إلى نفسك.")
+        return
+
+    # الحصول على معرف المستخدم المستقبل باستخدام username
+    receiver_ref = db.reference('bot_users').order_by_child('username').equal_to(receiver_username).get()
+    
+    if not receiver_ref:
+        await query.edit_message_text("❌ المستخدم الذي تحاول التحويل له غير موجود.")
+        return
+
+    receiver_id = list(receiver_ref.keys())[0]
+    receiver_balance_ref = db.reference(f'bot_users/{receiver_id}/balance')
+    receiver_balance = receiver_balance_ref.get() or 0
+
+    # التحقق من رصيد المرسل
+    sender_balance_ref = db.reference(f'bot_users/{user_id}/balance')
+    sender_balance = sender_balance_ref.get()
+
+    if sender_balance < points_to_transfer:
+        await query.edit_message_text(f"❌ رصيدك غير كافٍ. رصيدك الحالي: {sender_balance} نقطة.")
+        return
+
+    # تنفيذ عملية التحويل
+    sender_balance_ref.set(sender_balance - points_to_transfer)
+    receiver_balance_ref.set(receiver_balance + points_to_transfer)
+
+    # تسجيل عملية التحويل في سجل العمليات للمرسل
+    sender_history_ref = db.reference(f'bot_users/{user_id}/history')
+    sender_history_ref.push({
+        'date': datetime.datetime.now().isoformat(),
+        'type': 'تحويل نقاط',
+        'points': -points_to_transfer,
+        'description': f'تم إرسال {points_to_transfer} نقطة إلى {receiver_username}'
+    })
+
+    # تسجيل عملية الاستلام في سجل العمليات للمستقبل
+    receiver_history_ref = db.reference(f'bot_users/{receiver_id}/history')
+    receiver_history_ref.push({
+        'date': datetime.datetime.now().isoformat(),
+        'type': 'استلام نقاط',
+        'points': points_to_transfer,
+        'description': f'تم استلام {points_to_transfer} نقطة من {sender_username}'
+    })
+
+    # إعلام المرسل بنجاح العملية
+    await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username} بنجاح.")
+
+    # إعلام المستقبل بوصول النقاط
+    try:
+        await context.bot.send_message(chat_id=receiver_id, text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}.")
+    except (BadRequest, Forbidden) as e:
+        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username}، لكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره.")
+
+    # مسح بيانات التحويل من السياق
+    context.user_data.clear()
+
+# إلغاء عملية التحويل
+async def cancel_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    await query.edit_message_text("❌ تم إلغاء عملية التحويل.")
+    context.user_data.clear()
 
 # خصم النقاط عند طرح سؤال
 async def deduct_points(user_id, points=10):
@@ -137,10 +258,14 @@ async def deduct_points(user_id, points=10):
 
     new_balance = current_balance - points
     user_ref.set(new_balance)
-    return new_balance
+    return new_balance       
 
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
     application.add_handler(CommandHandler("balance", get_balance))
     application.add_handler(CommandHandler("dashboard", show_account_dashboard))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+
+    application.add_handler(CallbackQueryHandler(confirm_transfer, pattern="^confirm_transfer$"))
+    application.add_handler(CallbackQueryHandler(cancel_transfer, pattern="^cancel_transfer$"))
     application.add_handler(CallbackQueryHandler(handle_account_buttons))
