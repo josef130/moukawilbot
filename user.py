@@ -14,9 +14,13 @@ async def ensure_user_exists(user_id):
     
     if not user_data:
         user_data = {
-            'balance': DEFAULT_BALANCE,
+            'balance': DEFAULT_BALANCE,  # القيمة الافتراضية هي 100 نقطة
         }
         user_ref.set(user_data)
+    elif 'balance' not in user_data:
+        user_data['balance'] = DEFAULT_BALANCE  # إذا كان balance غير موجود، نعطيه القيمة الافتراضية
+        user_ref.update({'balance': DEFAULT_BALANCE})
+    
     return user_data
 
 # استدعاء الرصيد
@@ -24,14 +28,14 @@ async def get_balance(update: Update, context: CallbackContext):
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
     
-    balance = user_data.get('balance', 0)
+    balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
     await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة")
 
 # لوحة الحساب الشخصي
 async def show_account_dashboard(update: Update, context: CallbackContext):
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
-    balance = user_data.get('balance', 0)
+    balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
 
     keyboard = [
         [InlineKeyboardButton("💰 إعادة شحن الرصيد", callback_data="recharge_balance")],
@@ -118,13 +122,12 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         except (BadRequest, Forbidden) as e:
             await query.edit_message_text("❌ حدث خطأ أثناء إرسال طلبك. يرجى المحاولة لاحقًا.")
 
-
     elif query.data == "voucher_recharge":
         await query.edit_message_text("🎟️ من فضلك , أدخل كود القسيمة:")
         context.user_data["waiting_for_voucher"] = True  # تفعيل وضع انتظار القسيمة
 
     elif query.data == "current_balance":
-        balance = user_data.get('balance', 0)
+        balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
         await query.answer(f"رصيدك الحالي: {balance} نقطة", show_alert=True)  # إظهار إشعار بالمبلغ
 
     elif query.data == "exit":
@@ -273,14 +276,15 @@ async def deduct_points(user_id, points=10):
     current_balance = user_ref.get()
 
     if current_balance is None:
-        return None  # لا يوجد بيانات للمستخدم (يجب إنشاء حساب)
+        current_balance = DEFAULT_BALANCE  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
+        user_ref.set(current_balance)
 
     if current_balance < points:
         return -1  # إشارة إلى أن الرصيد غير كافٍ
 
     new_balance = current_balance - points
     user_ref.set(new_balance)
-    return new_balance       
+    return new_balance  
 
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
