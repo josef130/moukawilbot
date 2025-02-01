@@ -268,4 +268,4 @@ def add_user_commands(application):
 
     application.add_handler(CallbackQueryHandler(confirm_transfer, pattern="^confirm_transfer$"))
     application.add_handler(CallbackQueryHandler(cancel_transfer, pattern="^cancel_transfer$"))
-    application.add_handler(CallbackQueryHandler(handle_account_buttons))
+    application.add_handler(CallbackQueryHandler(handle_account_buttons, pattern="^(recharge_balance|view_history|current_balance|exit|manual_recharge|voucher_recharge|transfer_points|confirm_transfer|cancel_transfer|back_to_dashboard)$"))
