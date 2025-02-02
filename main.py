@@ -75,10 +75,8 @@ category_mapping = {
 
 # عدادات الإحصائيات
 total_answers = 0
-google_answers_count = 0
 open_ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
-popular_questions = {}
 
 # تطبيع النصوص
 def normalize_text(text):
@@ -87,17 +85,6 @@ def normalize_text(text):
     text = text.lower()
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
     return text.strip()
-
-# تسجيل الإحصائيات
-def log_question(question):
-    ref = db.reference('logged_questions')
-    normalized_question = normalize_text(question)
-    question_data = ref.child(normalized_question).get() or {'count': 0}
-    question_data['count'] += 1
-    ref.child(normalized_question).set(question_data)
-
-    # تحديث قائمة الأسئلة الأكثر شيوعًا
-    popular_questions[normalized_question] = question_data['count']
 
 # دالة لتسجيل الأسئلة التي يتم الإجابة عليها بالذكاء الاصطناعي
 def log_question_ai(question):
@@ -123,15 +110,13 @@ def load_section_usage():
     if saved_usage:
         section_usage.update(saved_usage)
 
-def increment_answer_count(is_ai=False, is_google=False):
-    global total_answers, open_ai_answers_count, google_answers_count
+def increment_answer_count(is_ai=False):
+    global total_answers, open_ai_answers_count
     total_answers += 1
     if is_ai:
         open_ai_answers_count += 1
-    if is_google:
-        google_answers_count += 1
     save_stats()
-    print(f"Total answers updated: {total_answers}, AI answers: {open_ai_answers_count}, Google answers: {google_answers_count}")
+    print(f"Total answers updated: {total_answers}, AI answers: {open_ai_answers_count}")
 
 # حفظ الإحصائيات إلى Firebase
 def save_stats():
@@ -139,25 +124,22 @@ def save_stats():
     ref.set({
         'total_answers': total_answers,
         'open_ai_answers_count': open_ai_answers_count,
-        'google_answers_count': google_answers_count,
         'section_usage': section_usage
     })
 
 # استرجاع الإحصائيات من Firebase عند بدء البوت
 def load_stats():
-    global total_answers, open_ai_answers_count, google_answers_count, section_usage
+    global total_answers, open_ai_answers_count, section_usage
     ref = db.reference('stats_number')
     stats = ref.get()
 
     if stats:
         total_answers = stats.get('total_answers', 0)
         open_ai_answers_count = stats.get('open_ai_answers_count', 0)
-        google_answers_count = stats.get('google_answers_count', 0)
         section_usage = stats.get('section_usage', {key: 0 for key in category_mapping.keys()})
     else:
         total_answers = 0
         open_ai_answers_count = 0
-        google_answers_count = 0
         section_usage = {key: 0 for key in category_mapping.keys()}
 
 # البحث في جميع أقسام Firebase
@@ -271,36 +253,6 @@ def get_answers_from_firebase(question, category):
 
     return results
 
-# البحث في Google
-def google_search(query):
-    global google_answers_count
-    log_question(query)
-    url = f"https://www.googleapis.com/customsearch/v1?q={query}&key={API_KEY}&cx={CSE_ID}"
-    response = requests.get(url)
-
-    if response.status_code == 200:
-        data = response.json()
-        if 'items' in data:
-            increment_answer_count(is_google=True)
-            return [
-                {
-                    'snippet': item.get('snippet', 'لم أتمكن من العثور على معلومات.'), 
-                    'link': item.get('link', '')
-                }
-                for item in data['items']
-            ]
-        else:
-            return []
-    else:
-        return []
-    
-async def show_logged_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    ref = db.reference('logged_questions')
-    logged_questions = ref.get() or {}
-    message = "الأسئلة المسجلة:\n"
-    for question, data in logged_questions.items():
-        message += f"{question}: {data['count']} مرة\n"
-    await update.message.reply_text(message)   
 
 def fetch_all_sections_from_firebase():
     ref = db.reference('questions')
@@ -351,24 +303,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = message.replace('\n', ' ').strip()
 
     # إرسال رسالة أولية "جاري الإجابة..."
-    loading_message = await update.message.reply_text("🟢🟢🟢🟢")
-
-    # تحديث الرسالة بإضافة نقاط متزايدة لتوضيح المعالجة
-    previous_text = ""  # متغير لحفظ النص السابق
-    # تحديث الرسالة بإضافة نقاط متزايدة لتوضيح المعالجة
-    previous_text = ""  # متغير لحفظ النص السابق
-    num_balls = 5  # عدد الكرات المبدئي
-
-    for i in range(5):  # عدد التحديثات (يمكنك زيادته حسب الحاجة)
-        await asyncio.sleep(1.5)  # انتظار 1.5 ثانية
-        new_text = "🟢" * (num_balls + i)  # إضافة كرة جديدة في كل تحديث
-
-        if new_text != previous_text:  # تحديث فقط إذا تغير النص
-            try:
-                await loading_message.edit_text(new_text)
-                previous_text = new_text
-            except telegram.error.BadRequest:
-                pass  # تجاهل الخطأ إذا لم يتمكن من التعديل
+    loading_message = await update.message.reply_text("جاري الاجابة...")
 
     # البحث عن الإجابة في Firebase
     firebase_data = fetch_all_sections_from_firebase()
@@ -578,129 +513,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
           await query.message.reply_text("تعذر جلب قائمة المستشارين.")
  
 
-
-
-
-
-    # البحث في قسم محدد
-    elif query.data in category_mapping:
-        selected_category = query.data
-        question = context.user_data.get('current_question', "")
-
-        # تسجيل السؤال عند اختيار القسم
-        log_question(question)
-
-        # تحديث الإحصائيات
-        update_section_usage(selected_category)
-
-        # عرض رسالة البحث
-        await query.edit_message_text(f"جاري البحث في القسم: {category_mapping[selected_category]}...")
-
-        # البحث في Firebase
-        results = get_answers_from_firebase(question, selected_category)
-        context.user_data['results'] = results
-        context.user_data['result_index'] = 0
-
-        if results:
-            await display_answer(update, context, results[0])
-        else:
-            google_results = google_search(question)
-            context.user_data['google_results'] = google_results
-            context.user_data['google_index'] = 0
-
-            if google_results:
-                await display_google_answer(update, context, google_results[0])
-            else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات.")
-
-
-    elif query.data == 'search_general':  # زر البحث العام
-        question = context.user_data.get('current_question', "")
-        all_results = []
-
-        # البحث في جميع الأقسام
-        for key in category_mapping.keys():
-            results = get_answers_from_firebase(question, key)
-            all_results.extend(results)
-
-        # إخفاء الرسالة الأصلية
-        await query.edit_message_text("جاري البحث بشكل عام...")
-
-        # ترتيب الأولويات للبحث العام
-        priority_results = sorted(
-            all_results,
-            key=lambda result: (
-                'question' in result and normalize_text(question) in normalize_text(result['question']),
-                'tags' in result and normalize_text(question) in [normalize_text(tag) for tag in result.get('tags', [])],
-                'answer' in result and normalize_text(question) in normalize_text(result['answer'])
-            ),
-            reverse=True
-        )
-
-        if priority_results:
-            context.user_data['results'] = priority_results
-            context.user_data['result_index'] = 0
-            await display_answer(update, context, priority_results[0])
-        else:
-            google_results = google_search(question)
-            context.user_data['google_results'] = google_results
-            context.user_data['google_index'] = 0
-
-            if google_results:
-                await display_google_answer(update, context, google_results[0])
-            else:
-                await query.message.reply_text("لم أتمكن من العثور على معلومات في Google.")     
-
-
-    elif query.data == 'next_answer':  # عرض الإجابة التالية من Firebase
-        results = context.user_data.get('results', [])
-        result_index = context.user_data.get('result_index', 0)
-
-        # تحديث المؤشر للانتقال إلى الإجابة التالية
-        result_index += 1
-
-        if results and result_index < len(results):
-            context.user_data['result_index'] = result_index
-             # عرض الإجابة التالية
-            await query.edit_message_text("جاري البحث...")  # تعديل الرسالة هنا
-            await display_answer(update, context, results[result_index])
-        else:
-             # إذا لم توجد إجابة أخرى
-            await query.edit_message_text("لا توجد إجابة أخرى متوفرة.")  # حذف الرسالة السابقة
-
-    elif query.data == 'google_next_answer':  # عرض الإجابة التالية من Google
-        google_results = context.user_data.get('google_results', [])
-        google_index = context.user_data.get('google_index', 0) + 1
-
-        if google_index < len(google_results):
-            context.user_data['google_index'] = google_index
-
-            # عرض رسالة "جاري البحث" مؤقتًا
-            await query.message.reply_text("جاري البحث...")
-
-            # حذف الرسالة التي تحتوي على أزرار التفاعل
-            await query.message.delete()
-
-            await display_google_answer(update, context, google_results[google_index])
-        
-        else:
-            # حذف الرسالة التي تحتوي على أزرار التفاعل
-            await query.message.delete()
-
-            await query.message.reply_text("لا توجد نتائج إضافية من النيت.")
-
-    if query.data == 'end':  # إنهاء الإجابة
-        # حذف الرسالة التي تحتوي على أزرار التفاعل
-        await query.message.delete()
-        # إرسال رسالة شكر
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
-    
-    elif query.data == 'google_end':  # إنهاء البحث في Google
-        # حذف الرسالة التي تحتوي على أزرار التفاعل
-        await query.message.delete()
-        # إرسال رسالة شكر
-        await query.message.reply_text("تم إنهاء الإجابة. شكرًا لك!")
-
 def fetch_all_sections_from_firebase():
     """
     تقوم بجلب جميع بيانات الأقسام من Firebase
@@ -724,24 +536,6 @@ def fetch_all_sections_from_firebase():
                         })
     return result_data       
 
-async def display_google_answer(update, context, result):
-    snippet = result['snippet']
-    link = result['link']
-
-    reply = f"الإجابة المقترحة من النيت:\n{snippet}\n<a href='{link}'>رابط المصدر</a>"
-
-    # عرض الإجابة
-    await update.callback_query.message.reply_text(reply, parse_mode='HTML')
-
-    # عرض أزرار التفاعل
-    buttons = [
-        [
-            InlineKeyboardButton("إجابة أخرى", callback_data='google_next_answer'),
-            InlineKeyboardButton("انتهى", callback_data='google_end')
-        ]
-    ]
-    reply_markup = InlineKeyboardMarkup(buttons)
-    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
 
 # تقسيم النصوص الطويلة
 def split_message(message, max_length=4096):
@@ -767,69 +561,6 @@ def split_message(message, max_length=4096):
         parts.append(message)
     return parts
 
-async def display_answer(update, context, result):
-    global total_answers  # استخدم المتغير العام
-    increment_answer_count()  # زيادة عدد الإجابات المقدمة
-
-    original_question = result.get('question', 'السؤال غير متوفر')
-
-    reply = (
-        f"السؤال الأصلي: {original_question}\n\n"
-        f"الإجابة:\n{result['answer']}\n"
-        f"القسم: {result['category']}"
-    )
-    if result['source_link']:
-        reply += f"\nالمصدر: <a href='{result['source_link']}'>رابط المصدر</a>"
-    if result['video_url']:
-        reply += f"\nشاهد: <a href='{result['video_url']}'>رابط الفيديو</a>"
-
-    # تقسيم النص الطويل إلى أجزاء
-    parts = split_message(reply, 1000)
-
-    # إرسال كل جزء من النص بشكل منفصل مع تأخير
-    for part in parts:
-        await update.callback_query.message.reply_text(part, parse_mode='HTML')
-        await asyncio.sleep(2)  # تأخير لمدة ثانيتين
-
-    # البحث عن الإجابة في Firebase
-    firebase_data = fetch_all_sections_from_firebase()
-
-    # البحث عن السؤال في قاعدة البيانات
-    result = None
-    for data in firebase_data:
-        if normalize_text(message) in normalize_text(data['question']) or normalize_text(message) in normalize_text(data['answer']):
-            result = data
-            break  # أخذ أول نتيجة تطابق البحث
-
-    # التحقق من أن `result` يحتوي على بيانات قبل محاولة الوصول إلى `image_url`
-    if result:
-        image_urls = [result['image_url']] if 'image_url' in result and result['image_url'] else []
-        if image_urls:
-            await send_images_slideshow(update.message, image_urls)
-
-    # عرض أزرار التفاعل
-    buttons = [
-        [
-            InlineKeyboardButton("إجابة أخرى", callback_data='next_answer'),
-            InlineKeyboardButton("انتهى", callback_data='end')
-        ]
-    ]
-    reply_markup = InlineKeyboardMarkup(buttons)
-    await update.callback_query.message.reply_text("هل هذه الإجابة مفيدة؟", reply_markup=reply_markup)
-
-# إرسال الصور
-async def send_image(message, image_url):
-    """
-    إرسال الصور إذا توفرت في الإجابة.
-    """
-    try:
-        response = requests.get(image_url)
-        if response.status_code == 200:
-            await message.reply_photo(photo=response.content)
-        else:
-            await message.reply_text("تعذر تحميل الصورة.")
-    except Exception as e:
-        await message.reply_text(f"حدث خطأ أثناء تحميل الصورة: {e}")
 
 async def send_images_slideshow(message, image_urls):
     """
@@ -867,22 +598,10 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     stats_message = (
         f"عدد المستخدمين الحاليين: {user_count}\n"
         f"عدد الإجابات الكلية: {total_answers}\n"
-        f"عدد الإجابات بالبحث العادي: {total_answers - open_ai_answers_count - google_answers_count}\n"
-        f"عدد الإجابات بالبحث من جوجل: {google_answers_count}\n"
         f"إجابات أوبن أي: {open_ai_answers_count}\n"
-        f"الأقسام الأكثر استخدامًا:\n" +
-        '\n'.join([f"{category_mapping[key]}: {value}" for key, value in section_usage.items() if value > 0])
     )
 
     await update.message.reply_text(stats_message)
-
-# عرض الأسئلة الأكثر شيوعًا
-async def popular_questions_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    sorted_questions = sorted(popular_questions.items(), key=lambda x: x[1], reverse=True)
-    popular_message = "الأسئلة الأكثر شيوعًا:\n"
-    for question, count in sorted_questions[:5]:
-        popular_message += f"{question}: {count} مرة\n"
-    await update.message.reply_text(popular_message)
 
 # أوامر بدء البوت
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -907,15 +626,13 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
-    application.add_handler(CommandHandler("popular", popular_questions_command))
-    application.add_handler(CommandHandler("logged_questions", show_logged_questions))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_question))
     
     # إضافة handlers الخاصة بـ user.py قبل CallbackQueryHandler العام
     add_user_commands(application)
     
     # إضافة CallbackQueryHandler العام بعد add_user_commands
-    application.add_handler(CallbackQueryHandler(button, pattern="^(show_sources|new_ai_question|end_ai_session|category\d+|search_general|next_answer|google_next_answer|end|google_end|email|support)$"))
+    application.add_handler(CallbackQueryHandler(button, pattern="^(show_sources|new_ai_question|end_ai_session|category\d+|search_general|next_answer|email|support)$"))
     
     application.run_polling()
 
