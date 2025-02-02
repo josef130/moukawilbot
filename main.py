@@ -23,7 +23,7 @@ firebase_admin.initialize_app(cred, {
 # إعداد المتغيرات البيئية
 API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key الخاص بك
 CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
-TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
+TELEGRAM_TOKEN = '7267640407:AAFj9zz6DiOXFUqyiCGExNrD5aT97myv1_c'  # استبدل بـ Token الخاص بك
 # TELEGRAM_TOKEN TEST : 7267640407:AAFj9zz6DiOXFUqyiCGExNrD5aT97myv1_c
 # TELEGRAM_TOKEN LIVE : 7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY
 
@@ -196,16 +196,6 @@ def get_user_count():
     ref = db.reference('bot_users')
     users = ref.get() or {}
     return len(users)
-
-# جلب قائمة التحيات من Firebase
-def get_greetings():
-    ref = db.reference('greetings')
-    return ref.get() or []
-
-# جلب الأسئلة المتكررة والردود من Firebase
-def get_faqs():
-    ref = db.reference('faq')
-    return ref.get() or {}
 
 # البحث في Firebase
 def get_answers_from_firebase(question, category):
