@@ -1,0 +1,24 @@
+API_KEY = 'AIzaSyBPaT2G7I8lNVBI5xynGwq9G024MqtOYG8'  # استبدل بـ API Key الخاص بك
+CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخاص بك
+TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
+# TELEGRAM_TOKEN TEST : 7267640407:AAFj9zz6DiOXFUqyiCGExNrD5aT97myv1_c
+# TELEGRAM_TOKEN LIVE : 7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY
+OPENAI_API_KEY = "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"
+
+category_mapping = {
+    'category1': 'الرئيسية',
+    'category2': 'المقاول الذاتي',
+    'category3': 'التسجيل',
+    'category4': 'الضرائب',
+    'category5': 'التأمين',
+    'category6': 'البنوك',
+    'category7': 'وثائق و أدوات',
+    'category8': 'أفكار للمشاريع',
+    'category9': 'أخرى',
+    'category10': 'من نحن',
+    'category11': 'اتصل بنا'
+}
+
+total_answers = 0
+open_ai_answers_count = 0
+section_usage = {key: 0 for key in category_mapping.keys()}

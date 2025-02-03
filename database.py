@@ -1,0 +1,85 @@
+from config import total_answers, open_ai_answers_count, section_usage  # أضف section_usage هنا
+from config import category_mapping
+from telegram import Update  # أضف هذا السطر
+import firebase_admin
+from firebase_admin import credentials, db
+
+cred = credentials.Certificate('serviceAccountKey.json')
+firebase_admin.initialize_app(cred, {
+    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
+})
+
+async def log_user(update: Update):
+    user_id = update.message.from_user.id
+    user = update.message.from_user
+    new_data = {
+        'first_name': user.first_name or "unknown",
+        'last_name': user.last_name or "unknown",
+        'username': user.username or "unknown",
+        'language_code': user.language_code or "unknown",
+        'added_at': update.message.date.isoformat()
+    }
+    ref = db.reference(f'bot_users/{user_id}')
+    current_data = ref.get()
+    if not current_data:
+        ref.set(new_data)
+    else:
+        updated_data = {key: value for key, value in new_data.items() if current_data.get(key) != value}
+        if updated_data:
+            ref.update(updated_data)
+
+def get_user_count():
+    ref = db.reference('bot_users')
+    users = ref.get() or {}
+    return len(users)
+
+def load_stats():
+    ref = db.reference('stats_number')
+    stats = ref.get()
+    if stats:
+        global total_answers, open_ai_answers_count, section_usage
+        total_answers = stats.get('total_answers', 0)
+        open_ai_answers_count = stats.get('open_ai_answers_count', 0)
+        section_usage = stats.get('section_usage', {key: 0 for key in category_mapping.keys()})
+
+def fetch_all_sections_from_firebase():
+    ref = db.reference('questions')
+    all_data = ref.get()
+    result_data = []
+    if isinstance(all_data, dict):
+        for category, questions in all_data.items():
+            if isinstance(questions, dict):
+                for key, value in questions.items():
+                    if 'question' in value and 'answer' in value:
+                        result_data.append({
+                            "category": category_mapping.get(category, 'غير محدد'),
+                            "question": value['question'],
+                            "answer": value['answer'],
+                            "image_url": value.get('image_url', None),
+                            "source_link": value.get('source_link', None),
+                            "video_url": value.get('video_url', None)
+                        })
+    return result_data
+
+def log_question_ai(question):
+    ref = db.reference('logged_questions_ai')
+    normalized_question = normalize_text(question)
+    question_data = ref.child(normalized_question).get() or {'count': 0}
+    question_data['count'] += 1
+    ref.child(normalized_question).set(question_data)
+
+def increment_answer_count(is_ai=False):
+    global total_answers, open_ai_answers_count
+    total_answers += 1
+    if is_ai:
+        open_ai_answers_count += 1
+    save_stats()
+    print(f"Total answers updated: {total_answers}, AI answers: {open_ai_answers_count}")
+
+def save_stats():
+    ref = db.reference('stats_number')
+    ref.set({
+        'total_answers': total_answers,
+        'open_ai_answers_count': open_ai_answers_count,
+        'section_usage': section_usage
+    })
