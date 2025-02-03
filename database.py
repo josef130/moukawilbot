@@ -39,18 +39,20 @@ def get_user_count():
     users = ref.get() or {}
     return len(users)
 
+# استرجاع الإحصائيات من Firebase عند بدء البوت
 def load_stats():
     global total_answers, open_ai_answers_count, section_usage
-
     ref = db.reference('stats_number')
     stats = ref.get()
 
     if stats:
-        total_answers = int(stats.get('total_answers', 0))
-        open_ai_answers_count = int(stats.get('open_ai_answers_count', 0))
+        total_answers = stats.get('total_answers', 0)
+        open_ai_answers_count = stats.get('open_ai_answers_count', 0)
         section_usage = stats.get('section_usage', {key: 0 for key in category_mapping.keys()})
-
-    print(f"📊 إحصائيات محدثة - إجمالي الإجابات: {total_answers}, إجابات OpenAI: {open_ai_answers_count}")
+    else:
+        total_answers = 0
+        open_ai_answers_count = 0
+        section_usage = {key: 0 for key in category_mapping.keys()}
 
 def fetch_all_sections_from_firebase():
     ref = db.reference('questions')
@@ -93,3 +95,5 @@ def save_stats():
         'open_ai_answers_count': open_ai_answers_count,
         'section_usage': section_usage
     })
+
+    
