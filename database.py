@@ -3,11 +3,17 @@ from config import category_mapping
 from telegram import Update  # أضف هذا السطر
 import firebase_admin
 from firebase_admin import credentials, db
+from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
     'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
 })
+
+# عدادات الإحصائيات
+total_answers = 0
+open_ai_answers_count = 0
+section_usage = {key: 0 for key in category_mapping.keys()}
 
 async def log_user(update: Update):
     user_id = update.message.from_user.id
@@ -34,13 +40,17 @@ def get_user_count():
     return len(users)
 
 def load_stats():
+    global total_answers, open_ai_answers_count, section_usage
+
     ref = db.reference('stats_number')
     stats = ref.get()
+
     if stats:
-        global total_answers, open_ai_answers_count, section_usage
-        total_answers = stats.get('total_answers', 0)
-        open_ai_answers_count = stats.get('open_ai_answers_count', 0)
+        total_answers = int(stats.get('total_answers', 0))
+        open_ai_answers_count = int(stats.get('open_ai_answers_count', 0))
         section_usage = stats.get('section_usage', {key: 0 for key in category_mapping.keys()})
+
+    print(f"📊 إحصائيات محدثة - إجمالي الإجابات: {total_answers}, إجابات OpenAI: {open_ai_answers_count}")
 
 def fetch_all_sections_from_firebase():
     ref = db.reference('questions')

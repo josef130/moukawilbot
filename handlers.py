@@ -1,13 +1,14 @@
 from utils import normalize_text
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
-from database import log_user, get_user_count, load_stats, fetch_all_sections_from_firebase, log_question_ai, increment_answer_count
+from database import log_user, get_user_count, load_stats, fetch_all_sections_from_firebase, log_question_ai, increment_answer_count, save_stats
 from ai import get_ai_response
 from media_utils import send_images_slideshow
 from config import category_mapping
 from user import deduct_points, show_account_dashboard  # استيراد وظائف خصم النقاط وعرض الحساب
 from voucher import redeem_voucher  # استيراد دالة قسيمة الشراء
 from user import handle_message  # استيراد وظيفة معالجة الرسائل
+from firebase_admin import db  # استيراد مرجع قاعدة البيانات
 
 total_answers = 0
 open_ai_answers_count = 0
@@ -21,19 +22,33 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
 
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    load_stats()
+    load_stats()  # تحميل البيانات من Firebase
+    
+    # إعادة جلب القيم مباشرة بعد تحميلها من Firebase
+    global total_answers, open_ai_answers_count  
+    stats_ref = db.reference('stats_number').get()  # احصل على القيم مباشرةً من Firebase
+    total_answers = int(stats_ref.get('total_answers', 0))
+    open_ai_answers_count = int(stats_ref.get('open_ai_answers_count', 0))
+
     user_count = get_user_count()
+
     stats_message = (
-        f"عدد المستخدمين الحاليين: {user_count}\n"
-        f"عدد الإجابات الكلية: {total_answers}\n"
-        f"إجابات أوبن أي: {open_ai_answers_count}\n"
+        f"🔹 عدد المستخدمين الحاليين: {user_count}\n"
+        f"📊 عدد الإجابات الكلية: {total_answers}\n"
+        f"🤖 إجابات أوبن أي: {open_ai_answers_count}\n"
     )
+
+    print(f"📌 عرض الإحصائيات بعد التحديث - إجمالي الإجابات: {total_answers}, إجابات OpenAI: {open_ai_answers_count}")
+
     await update.message.reply_text(stats_message)
 
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """التعامل مع الأسئلة وإرسالها إلى الذكاء الاصطناعي مع خصم النقاط"""
     await log_user(update)
     user_id = update.message.from_user.id
+
+    # تحميل الإحصائيات قبل تنفيذ أي عمليات
+    load_stats()
 
     # التحقق من تحويل النقاط أو إدخال قسيمة
     if context.user_data.get("waiting_for_username") or context.user_data.get("waiting_for_points"):
@@ -58,7 +73,10 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # استدعاء الذكاء الاصطناعي
     await get_ai_response(update, context, message)
+   
+    # تحديث عدد الإجابات وحفظ الإحصائيات
     increment_answer_count(is_ai=True)
+    save_stats()
     
     try:
         await loading_message.delete()

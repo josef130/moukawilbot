@@ -4,11 +4,15 @@ from database import fetch_all_sections_from_firebase
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
+from database import log_question_ai  # تأكد من استيراد الدالة
 
 openai.api_key = OPENAI_API_KEY
 
 async def get_ai_response(update, context, message):
     """يجلب الإجابة باستخدام Firebase + الذكاء الاصطناعي"""
+
+    # 🔹 تسجيل السؤال في Firebase
+    log_question_ai(message)  # ← أضف هذا السطر قبل البحث عن الإجابة
     
     firebase_data = fetch_all_sections_from_firebase()
     firebase_context = "\n".join(
