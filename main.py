@@ -8,15 +8,15 @@ from config import TELEGRAM_TOKEN
 async def set_bot_commands(application):
     commands = [
         BotCommand("start", "🚀 بدء استخدام البوت"),
-        BotCommand("balance", "💰 الرصيد الحالي"),
-        BotCommand("dashboard", "📊 لوحة التحكم")
+        BotCommand("balance", "💰 عرض رصيدك الحالي"),
+        BotCommand("dashboard", "📊 عرض لوحة التحكم")
     ]
     await application.bot.set_my_commands(commands)
 
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     
-    # إضافة الـ handlers
+    # إضافة الـ handlers الأساسية
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
@@ -28,6 +28,10 @@ def main():
     # إضافة CallbackQueryHandler العام
     application.add_handler(CallbackQueryHandler(button, pattern="^(show_sources|new_ai_question|end_ai_session)$"))
     
+    # إعداد قائمة الأوامر عند بدء تشغيل البوت
+    application.post_init = set_bot_commands
+
+    # تشغيل البوت
     application.run_polling()
 
 if __name__ == '__main__':
