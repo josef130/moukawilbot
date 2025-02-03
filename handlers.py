@@ -24,9 +24,12 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     load_stats()  # تحميل البيانات من Firebase
     
-    # إعادة جلب القيم مباشرة بعد تحميلها من Firebase
     global total_answers, open_ai_answers_count  
-    stats_ref = db.reference('stats_number').get()  # احصل على القيم مباشرةً من Firebase
+    stats_ref = db.reference('stats_number').get()
+    
+    if stats_ref is None:
+        stats_ref = {}  # تأكد من وجود القيم كمصفوفة فارغة
+
     total_answers = int(stats_ref.get('total_answers', 0))
     open_ai_answers_count = int(stats_ref.get('open_ai_answers_count', 0))
 
