@@ -4,6 +4,7 @@ from telegram import Update  # أضف هذا السطر
 import firebase_admin
 from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
+import re
 
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -75,7 +76,17 @@ def fetch_all_sections_from_firebase():
 
 def log_question_ai(question):
     ref = db.reference('logged_questions_ai')
-    normalized_question = normalize_text(question)
+
+    # 🔹 استبدال الأسطر الجديدة فقط بـ "_"
+    normalized_question = question.replace("\n", " _ ")
+
+    # 🔹 إزالة الرموز غير المدعومة في Firebase
+    normalized_question = re.sub(r'[.#$[\]/]', '', normalized_question)  
+
+    # 🔹 تجنب استخدام مفتاح فارغ
+    if not normalized_question.strip("_ "):
+        normalized_question = "unknown_question"
+
     question_data = ref.child(normalized_question).get() or {'count': 0}
     question_data['count'] += 1
     ref.child(normalized_question).set(question_data)
@@ -95,5 +106,3 @@ def save_stats():
         'open_ai_answers_count': open_ai_answers_count,
         'section_usage': section_usage
     })
-
-    
