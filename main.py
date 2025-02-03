@@ -1,7 +1,17 @@
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, CallbackQueryHandler
+from telegram import BotCommand
 from handlers import start, help_command, stats, handle_question, button
 from user import add_user_commands
 from config import TELEGRAM_TOKEN
+
+# دالة إعداد قائمة الأوامر في البوت (Bot Menu)
+async def set_bot_commands(application):
+    commands = [
+        BotCommand("start", "🚀 بدء استخدام البوت"),
+        BotCommand("balance", "💰 الرصيد الحالي"),
+        BotCommand("dashboard", "📊 لوحة التحكم")
+    ]
+    await application.bot.set_my_commands(commands)
 
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
