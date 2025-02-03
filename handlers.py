@@ -9,6 +9,9 @@ from user import deduct_points, show_account_dashboard  # استيراد وظا�
 from voucher import redeem_voucher  # استيراد دالة قسيمة الشراء
 from user import handle_message  # استيراد وظيفة معالجة الرسائل
 
+total_answers = 0
+open_ai_answers_count = 0
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     user_name = update.message.from_user.first_name
