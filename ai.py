@@ -23,7 +23,7 @@ async def get_ai_response(update, context, message):
         context.user_data["ai_conversation"] = [{"role": "system", "content": specialized_prompt}]
 
     context.user_data["ai_conversation"].append({"role": "user", "content": message})
-    if len(context.user_data["ai_conversation"]) > 10:
+    if len(context.user_data["ai_conversation"]) > 5:
         context.user_data["ai_conversation"].pop(1)
 
     try:
