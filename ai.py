@@ -33,7 +33,7 @@ async def get_ai_response(update, context, message):
                 {"role": "system", "content": specialized_prompt},
                 {"role": "system", "content": f"هذه بعض المعلومات المتوفرة للإجابة على الأسئلة:\n\n{firebase_context}"}
             ] + context.user_data["ai_conversation"],
-            max_tokens=300,
+            max_tokens=500,
             temperature=0.7
         )
         ai_answer = response.choices[0].message['content'].strip()
