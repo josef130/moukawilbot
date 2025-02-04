@@ -135,7 +135,7 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data == 'end_ai_session':
         context.user_data['ai_session'] = False
         context.user_data['ai_conversation'] = []
-        await query.message.reply_text("إذا احتجت أي شيء في المستقبل، لا تتردد في العودة! 😊 موفق في عملك. 🚀")
+        await query.message.reply_text("إذا احتجت لأسئلة أخرى، لا تتردد في العودة 🚀،  ربي يوفقك 😊.")
         await query.edit_message_reply_markup(reply_markup=None)
 
 
