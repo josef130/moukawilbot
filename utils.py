@@ -1,11 +1,22 @@
 import re
 
 def normalize_text(text):
-    text = re.sub(r'[^\w\s]', '', text)
+    # إزالة الأحرف غير القانونية (علامات الترقيم والعلامات الخاصة)
+    text = re.sub(r'[^\w\s-]', '', text)
+    
+    # إزالة التشكيل في النصوص العربية
     text = re.sub(r'[ًٌٍَُِّْ]', '', text)
-    text = text.lower()
+    
+    # تحويل الأحرف الخاصة العربية إلى شكل موحد
     text = text.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
-    return text.strip()
+    
+    # إزالة المسافات المتكررة
+    text = re.sub(r'\s+', ' ', text).strip()
+    
+    # تحويل النص إلى أحرف صغيرة
+    text = text.lower()
+    
+    return text
 
 def split_message(message, max_length=4096):
     if len(message) <= max_length:

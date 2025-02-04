@@ -90,10 +90,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
-    if context.user_data.get("sources_shown", False):
-        if query.data == 'show_sources':
-            return
-
     if query.data == 'show_sources':
         # ✅ إضافة رسالة "جاري عرض المصادر..."
         loading_message = await query.message.reply_text("جاري عرض المصادر...")
@@ -104,13 +100,14 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         reply = "**المصادر والمراجع:**\n"
         if sources:
-            reply += "\n".join([f"- <a href='{src}'>رابط المصدر {i+1}</a>" for i, src in enumerate(sources[:3])])
+            reply += "\n".join([f"- <a href='{src}'>رابط المصدر {i+1}</a>" for i, src in enumerate(sources)])
         
-        if len(video_urls) > 1:
+        if video_urls:
             reply += "\n\n**🎥 الفيديوهات المرفقة:**\n"
-            reply += "\n".join([f"- <a href='{url}'>رابط الفيديو {i+1}</a>" for i, url in enumerate(video_urls[:3])])
+            reply += "\n".join([f"- <a href='{url}'>رابط الفيديو {i+1}</a>" for i, url in enumerate(video_urls)])
 
-        if len(image_urls) > 1:
+        if image_urls:
+            reply += "\n\n**🖼 الصور المرفقة:**\n"
             await send_images_slideshow(query.message, image_urls)
 
         await query.message.reply_text(reply, parse_mode='HTML')

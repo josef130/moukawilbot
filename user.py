@@ -38,9 +38,9 @@ async def show_account_dashboard(update: Update, context: CallbackContext):
     balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
 
     keyboard = [
-        [InlineKeyboardButton("💰 إعادة شحن الرصيد", callback_data="recharge_balance")],
-        [InlineKeyboardButton("📜 عرض سجل العمليات", callback_data="view_history")],
-        [InlineKeyboardButton("💳 الرصيد الحالي", callback_data="current_balance")],
+        [InlineKeyboardButton("💳 شحن الرصيد", callback_data="recharge_balance")],
+        [InlineKeyboardButton("📜 سجل العمليات", callback_data="view_history")],
+        [InlineKeyboardButton("💰 الرصيد الحالي", callback_data="current_balance")],
         [InlineKeyboardButton("❌ خروج", callback_data="exit")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -105,7 +105,7 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
             [InlineKeyboardButton("❌ خروج", callback_data="exit")]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
-        await query.edit_message_text("🔹 اختر طريقة إعادة الشحن:", reply_markup=reply_markup)
+        await query.edit_message_text("🔹 اختر طريقة شحن الرصيد:", reply_markup=reply_markup)
 
     elif query.data == "manual_recharge":
         user = update.effective_user
@@ -198,7 +198,7 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     user_id = update.effective_user.id
     sender_username = update.effective_user.username
-    receiver_username = context.user_data.get("receiver_username")
+    receiver_username = context.user_data.get("receiver_username").lower()  # تحويل الإدخال إلى أحرف صغيرة
     points_to_transfer = context.user_data.get("points_to_transfer")
 
     if not receiver_username or not points_to_transfer:

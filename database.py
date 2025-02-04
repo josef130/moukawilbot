@@ -22,7 +22,7 @@ async def log_user(update: Update):
     new_data = {
         'first_name': user.first_name or "unknown",
         'last_name': user.last_name or "unknown",
-        'username': user.username or "unknown",
+        'username': user.username.lower() or "unknown",
         'language_code': user.language_code or "unknown",
         'added_at': update.message.date.isoformat()
     }
@@ -77,18 +77,24 @@ def fetch_all_sections_from_firebase():
 def log_question_ai(question):
     ref = db.reference('logged_questions_ai')
 
-    # 🔹 استبدال الأسطر الجديدة فقط بـ "_"
-    normalized_question = question.replace("\n", " _ ")
+    # استخدام دالة normalize_text لتنظيف السؤال قبل حفظه
+    normalized_question = normalize_text(question)
 
-    # 🔹 إزالة الرموز غير المدعومة في Firebase
+    # استبدال الأسطر الجديدة بـ "_"
+    normalized_question = normalized_question.replace("\n", " _ ")
+
+    # إزالة الرموز غير المدعومة في Firebase
     normalized_question = re.sub(r'[.#$[\]/]', '', normalized_question)  
 
-    # 🔹 تجنب استخدام مفتاح فارغ
+    # تجنب استخدام مفتاح فارغ
     if not normalized_question.strip("_ "):
         normalized_question = "unknown_question"
 
+    # استرجاع البيانات الخاصة بالسؤال أو إنشاءها إذا لم تكن موجودة
     question_data = ref.child(normalized_question).get() or {'count': 0}
     question_data['count'] += 1
+
+    # حفظ البيانات المعدلة
     ref.child(normalized_question).set(question_data)
 
 def increment_answer_count(is_ai=False):
