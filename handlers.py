@@ -72,7 +72,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     message = update.message.text.strip()
-    loading_message = await update.message.reply_text("جاري البحث عن الإجابة...")
+    loading_message = await update.message.reply_text("جاري الإجابة...")
 
     # استدعاء الذكاء الاصطناعي
     await get_ai_response(update, context, message)
