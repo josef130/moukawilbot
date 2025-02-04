@@ -4,7 +4,7 @@ from database import fetch_all_sections_from_firebase
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
-from database import log_question_ai  # تأكد من استيراد الدالة
+from database import log_question_ai
 
 openai.api_key = OPENAI_API_KEY
 
@@ -12,7 +12,7 @@ async def get_ai_response(update, context, message):
     """يجلب الإجابة باستخدام Firebase + الذكاء الاصطناعي"""
 
     # 🔹 تسجيل السؤال في Firebase
-    log_question_ai(message)  # ← أضف هذا السطر قبل البحث عن الإجابة
+    log_question_ai(message)
     
     firebase_data = fetch_all_sections_from_firebase()
     firebase_context = "\n".join(
@@ -64,17 +64,27 @@ async def display_ai_answer(update, context, answer, sources, image_urls, video_
 
     await update.message.reply_text(answer, parse_mode='HTML')
 
+    # ✅ عرض المصادر مباشرة إذا كان هناك مصدر واحد فقط
     if len(image_urls) == 1:
         await send_images_slideshow(update.message, image_urls, immediate=True)
 
     if len(video_urls) == 1:
         await update.message.reply_text(f"🎥 <a href='{video_urls[0]}'>مشاهدة الفيديو</a>", parse_mode='HTML')
 
-    reply_buttons = [
-        [InlineKeyboardButton("📚 المصدر", callback_data='show_sources')],
-        [InlineKeyboardButton("🚫 انتهى", callback_data='end_ai_session'), 
-         InlineKeyboardButton("🔄 سؤال آخر", callback_data='new_ai_question')]
-    ]
+    if len(sources) == 1:
+        await update.message.reply_text(f"🔗 <a href='{sources[0]}'>رابط المصدر</a>", parse_mode='HTML')
+
+    # ✅ إعداد الأزرار التفاعلية بما في ذلك الزر "المصادر" فقط عند وجود أكثر من مصدر
+    reply_buttons = []
+
+    if len(sources) > 1 or len(image_urls) > 1 or len(video_urls) > 1:
+        reply_buttons.append([InlineKeyboardButton("🔗 المصادر", callback_data='show_sources')])
+
+    reply_buttons.append([
+        InlineKeyboardButton("❌ انتهى", callback_data='end_ai_session'),
+        InlineKeyboardButton("🔄 سؤال آخر", callback_data='new_ai_question')
+    ])
+
     reply_markup = InlineKeyboardMarkup(reply_buttons)
 
     sent_message = await update.message.reply_text("خيارات إضافية متاحة لك:", reply_markup=reply_markup)
