@@ -198,7 +198,7 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     user_id = update.effective_user.id
     sender_username = update.effective_user.username
-    receiver_username = context.user_data.get("receiver_username").lower()  # تحويل الإدخال إلى أحرف صغيرة
+    receiver_username = context.user_data.get("receiver_username").lower()
     points_to_transfer = context.user_data.get("points_to_transfer")
 
     if not receiver_username or not points_to_transfer:
@@ -209,57 +209,74 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("❌ لا يمكنك تحويل النقاط إلى نفسك.")
         return
 
-    # الحصول على معرف المستخدم المستقبل باستخدام username
-    receiver_ref = db.reference('bot_users').order_by_child('username').equal_to(receiver_username).get()
-    
-    if not receiver_ref:
-        await query.edit_message_text("❌ المستخدم الذي تحاول التحويل له غير موجود.")
+    # 🔹 جلب جميع المستخدمين من Firebase
+    all_users = db.reference('bot_users').get()
+    receiver_id = None
+
+    # 🔹 البحث عن المستخدم عبر username أو user_id
+    for uid, user_data in all_users.items():
+        if 'username' in user_data and user_data['username'].lower() == receiver_username:
+            receiver_id = uid
+            break
+
+    if not receiver_id:
+        await query.edit_message_text("❌ المستخدم الذي تحاول التحويل له غير موجود أو ليس لديه اسم مستخدم.")
         return
 
-    receiver_id = list(receiver_ref.keys())[0]
+    # 🔹 التحقق من رصيد المرسل والمستقبل
     receiver_balance_ref = db.reference(f'bot_users/{receiver_id}/balance')
-    receiver_balance = receiver_balance_ref.get() or 0
+    receiver_balance = receiver_balance_ref.get()
 
-    # التحقق من رصيد المرسل
+    if receiver_balance is None:
+        receiver_balance = DEFAULT_BALANCE  # إذا لم يكن لديه رصيد، يُعطى الرصيد الافتراضي
+
     sender_balance_ref = db.reference(f'bot_users/{user_id}/balance')
     sender_balance = sender_balance_ref.get()
+
+    if sender_balance is None:
+        await query.edit_message_text("❌ خطأ في جلب بيانات الرصيد. يرجى المحاولة لاحقًا.")
+        return
 
     if sender_balance < points_to_transfer:
         await query.edit_message_text(f"❌ رصيدك غير كافٍ. رصيدك الحالي: {sender_balance} نقطة.")
         return
 
-    # تنفيذ عملية التحويل
-    sender_balance_ref.set(sender_balance - points_to_transfer)
-    receiver_balance_ref.set(receiver_balance + points_to_transfer)
-
-    # تسجيل عملية التحويل في سجل العمليات للمرسل
-    sender_history_ref = db.reference(f'bot_users/{user_id}/history')
-    sender_history_ref.push({
-        'date': datetime.datetime.now().isoformat(),
-        'type': 'تحويل نقاط',
-        'points': -points_to_transfer,
-        'description': f'تم إرسال {points_to_transfer} نقطة إلى {receiver_username}'
-    })
-
-    # تسجيل عملية الاستلام في سجل العمليات للمستقبل
-    receiver_history_ref = db.reference(f'bot_users/{receiver_id}/history')
-    receiver_history_ref.push({
-        'date': datetime.datetime.now().isoformat(),
-        'type': 'استلام نقاط',
-        'points': points_to_transfer,
-        'description': f'تم استلام {points_to_transfer} نقطة من {sender_username}'
-    })
-
-    # إعلام المرسل بنجاح العملية
-    await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username} بنجاح.")
-
-    # إعلام المستقبل بوصول النقاط
+    # 🔹 تنفيذ التحويل
     try:
-        await context.bot.send_message(chat_id=receiver_id, text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}.")
-    except (BadRequest, Forbidden) as e:
-        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username}، لكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره.")
+        sender_balance_ref.set(sender_balance - points_to_transfer)
+        receiver_balance_ref.set(receiver_balance + points_to_transfer)  # إصلاح الحساب
 
-    # مسح بيانات التحويل من السياق
+        # 🔹 تسجيل العملية في سجل المرسل
+        sender_history_ref = db.reference(f'bot_users/{user_id}/history')
+        sender_history_ref.push({
+            'date': datetime.datetime.now().isoformat(),
+            'type': 'تحويل نقاط',
+            'points': -points_to_transfer,
+            'description': f'تم إرسال {points_to_transfer} نقطة إلى {receiver_username}'
+        })
+
+        # 🔹 تسجيل العملية في سجل المستقبل
+        receiver_history_ref = db.reference(f'bot_users/{receiver_id}/history')
+        receiver_history_ref.push({
+            'date': datetime.datetime.now().isoformat(),
+            'type': 'استلام نقاط',
+            'points': points_to_transfer,
+            'description': f'تم استلام {points_to_transfer} نقطة من {sender_username}'
+        })
+
+        # 🔹 إعلام المرسل بنجاح العملية
+        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username} بنجاح.")
+
+        # 🔹 محاولة إرسال رسالة إلى المستقبل
+        try:
+            await context.bot.send_message(chat_id=receiver_id, text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}.")
+        except (BadRequest, Forbidden):
+            await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username}، ولكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره.")
+
+    except Exception as e:
+        await query.edit_message_text(f"❌ حدث خطأ أثناء تنفيذ التحويل: {str(e)}")
+
+    # 🔹 مسح بيانات التحويل من السياق
     context.user_data.clear()
 
 # إلغاء عملية التحويل
