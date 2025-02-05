@@ -303,6 +303,7 @@ async def deduct_points(user_id, points=10):
     user_ref.set(new_balance)
     return new_balance  
 
+
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
     application.add_handler(CommandHandler("balance", get_balance))
