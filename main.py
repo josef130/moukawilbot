@@ -36,6 +36,7 @@ def main():
     # إعداد قائمة الأوامر عند بدء تشغيل البوت
     application.post_init = set_bot_commands
 
+
     # تشغيل مجدول الإشعارات بشكل متزامن
     application.post_init = start_services
 

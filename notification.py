@@ -132,4 +132,5 @@ async def start_scheduler():
             print(f"⚠️ خطأ أثناء تشغيل المجدول: {e}")
         await asyncio.sleep(10)
 
+
 __all__ = ["start_scheduler"]
