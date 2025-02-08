@@ -9,31 +9,45 @@ from database import log_question_ai
 openai.api_key = OPENAI_API_KEY
 
 async def get_ai_response(update, context, message):
-    """يجلب الإجابة باستخدام Firebase + الذكاء الاصطناعي"""
+    """يجلب الإجابة باستخدام Firebase + الذكاء الاصطناعي دون تكرار الأجوبة السابقة"""
 
     # 🔹 تسجيل السؤال في Firebase
     log_question_ai(message)
-    
+
+    # 🔹 استرداد البيانات من Firebase لاستخدامها كمرجع
     firebase_data = fetch_all_sections_from_firebase()
     firebase_context = "\n".join(
         [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
     )
 
+    # 🔹 تهيئة المحادثة إذا لم تكن موجودة
     if "ai_conversation" not in context.user_data:
-        context.user_data["ai_conversation"] = [{"role": "system", "content": specialized_prompt}]
+        context.user_data["ai_conversation"] = []
 
-    context.user_data["ai_conversation"].append({"role": "user", "content": message})
-    if len(context.user_data["ai_conversation"]) > 5:
-        context.user_data["ai_conversation"].pop(1)
+    # 🔹 إضافة السؤال الحالي فقط إلى المحادثة
+    context.user_data["ai_conversation"].append(message)
+
+    # 🔹 الاحتفاظ بآخر 5 أسئلة فقط
+    context.user_data["ai_conversation"] = context.user_data["ai_conversation"][-5:]
+
+    # 🔹 بناء طلب الذكاء الاصطناعي
+    prompt_messages = [
+        {"role": "system", "content": "أجب فقط عن السؤال الجديد دون إعادة الأجوبة السابقة."},
+        {"role": "system", "content": f"المعلومات المتوفرة للإجابة:\n\n{firebase_context}"},
+    ]
+
+    # 🔹 إضافة الأسئلة السابقة للسياق دون إجابات
+    for question in context.user_data["ai_conversation"][:-1]:  # جميع الأسئلة باستثناء الأخيرة
+        prompt_messages.append({"role": "user", "content": question})
+
+    # 🔹 إضافة السؤال الأخير فقط للحصول على إجابة مباشرة دون تكرار
+    prompt_messages.append({"role": "user", "content": f"السؤال الجديد فقط: {context.user_data['ai_conversation'][-1]}"})
 
     try:
         response = openai.ChatCompletion.create(
             model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": specialized_prompt},
-                {"role": "system", "content": f"هذه بعض المعلومات المتوفرة للإجابة على الأسئلة:\n\n{firebase_context}"}
-            ] + context.user_data["ai_conversation"],
-            max_tokens=500,
+            messages=prompt_messages,
+            max_tokens=300,
             temperature=0.7
         )
         ai_answer = response.choices[0].message['content'].strip()
@@ -46,6 +60,7 @@ async def get_ai_response(update, context, message):
         image_urls = [data['image_url'] for data in related_data if data.get('image_url')]
         video_urls = [data['video_url'] for data in related_data if data.get('video_url')]
 
+        # 🔹 إرسال الإجابة
         await display_ai_answer(update, context, ai_answer, sources, image_urls, video_urls)
 
     except Exception as e:
