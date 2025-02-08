@@ -9,39 +9,41 @@ from database import log_question_ai
 openai.api_key = OPENAI_API_KEY
 
 async def get_ai_response(update, context, message):
-    """يجلب الإجابة باستخدام Firebase + الذكاء الاصطناعي دون تكرار الأجوبة السابقة"""
-
     # 🔹 تسجيل السؤال في Firebase
     log_question_ai(message)
 
-    # 🔹 استرداد البيانات من Firebase لاستخدامها كمرجع
+    # 🔹 التحقق مما إذا كان نفس السؤال قد تم الإجابة عليه بالفعل
+    last_question = context.user_data.get("last_question")
+    last_answer = context.user_data.get("last_ai_response")
+    
+    if last_question == message:
+        print("⚠ نفس السؤال تم إرساله مجددًا، لن يتم تكرار الإجابة.")
+        await update.message.reply_text(last_answer, parse_mode='HTML')
+        return  # 🚫 إيقاف المعالجة هنا لتجنب الرد مرتين
+
+    # 🔹 تحديث السؤال الأخير
+    context.user_data["last_question"] = message
+
+    # 🔹 استرداد بيانات Firebase
     firebase_data = fetch_all_sections_from_firebase()
     firebase_context = "\n".join(
         [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
     )
 
-    # 🔹 تهيئة المحادثة إذا لم تكن موجودة
-    if "ai_conversation" not in context.user_data:
-        context.user_data["ai_conversation"] = []
-
-    # 🔹 إضافة السؤال الحالي فقط إلى المحادثة
-    context.user_data["ai_conversation"].append(message)
-
-    # 🔹 الاحتفاظ بآخر 5 أسئلة فقط
+    # 🔹 تحديث المحادثة
+    context.user_data.setdefault("ai_conversation", []).append(message)
     context.user_data["ai_conversation"] = context.user_data["ai_conversation"][-5:]
 
-    # 🔹 بناء طلب الذكاء الاصطناعي
+    # 🔹 تحضير طلب الذكاء الاصطناعي
     prompt_messages = [
-        {"role": "system", "content": "أجب فقط عن السؤال الجديد دون إعادة الأجوبة السابقة."},
+        {"role": "system", "content": "أجب فقط عن السؤال الجديد دون تكرار الأجوبة السابقة."},
         {"role": "system", "content": f"المعلومات المتوفرة للإجابة:\n\n{firebase_context}"},
     ]
 
-    # 🔹 إضافة الأسئلة السابقة للسياق دون إجابات
-    for question in context.user_data["ai_conversation"][:-1]:  # جميع الأسئلة باستثناء الأخيرة
+    for question in context.user_data["ai_conversation"][:-1]:
         prompt_messages.append({"role": "user", "content": question})
 
-    # 🔹 إضافة السؤال الأخير فقط للحصول على إجابة مباشرة دون تكرار
-    prompt_messages.append({"role": "user", "content": f"السؤال الجديد فقط: {context.user_data['ai_conversation'][-1]}"})
+    prompt_messages.append({"role": "user", "content": f"السؤال الجديد فقط: {message}"})
 
     try:
         response = openai.ChatCompletion.create(
@@ -52,6 +54,15 @@ async def get_ai_response(update, context, message):
         )
         ai_answer = response.choices[0].message['content'].strip()
 
+        # ✅ منع إرسال نفس الإجابة مرتين متتاليتين
+        if last_answer == ai_answer:
+            print("⚠ نفس الإجابة، لن يتم إرسالها مجددًا.")
+            return
+
+        # 🔹 تحديث الإجابة الأخيرة
+        context.user_data["last_ai_response"] = ai_answer
+
+        # 🔹 جلب المصادر والوسائط إن وجدت
         related_data = [
             data for data in firebase_data
             if message.lower() in data['question'].lower() or message.lower() in data['answer'].lower()
@@ -64,7 +75,7 @@ async def get_ai_response(update, context, message):
         await display_ai_answer(update, context, ai_answer, sources, image_urls, video_urls)
 
     except Exception as e:
-        print(f"خطأ أثناء استخدام OpenAI: {e}")
+        print(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
         await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
 
 async def display_ai_answer(update, context, answer, sources, image_urls, video_urls):
