@@ -11,16 +11,20 @@ ADMIN_ID = 6642423029  # استبدل هذا بالمعرف الفعلي للم�
 async def ensure_user_exists(user_id):
     user_ref = db.reference(f'bot_users/{user_id}')
     user_data = user_ref.get()
-    
+
     if not user_data:
         user_data = {
-            'balance': DEFAULT_BALANCE,  # القيمة الافتراضية هي 100 نقطة
+            'balance': DEFAULT_BALANCE,
+            'notification_number': 0,  # عدد الإشعارات المرسلة اليوم
+            'last_notification_date': datetime.datetime.now().strftime("%Y-%m-%d")  # تاريخ آخر إشعار
         }
         user_ref.set(user_data)
-    elif 'balance' not in user_data:
-        user_data['balance'] = DEFAULT_BALANCE  # إذا كان balance غير موجود، نعطيه القيمة الافتراضية
-        user_ref.update({'balance': DEFAULT_BALANCE})
-    
+    else:
+        if 'notification_number' not in user_data:
+            user_ref.update({'notification_number': 0})
+        if 'last_notification_date' not in user_data:
+            user_ref.update({'last_notification_date': datetime.datetime.now().strftime("%Y-%m-%d")})
+
     return user_data
 
 # استدعاء الرصيد

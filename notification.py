@@ -10,22 +10,43 @@ from telegram.error import Forbidden, BadRequest
 bot = Bot(token=TELEGRAM_TOKEN)
 ALGERIA_TZ = pytz.timezone("Africa/Algiers")
 
+MAX_NOTIFICATIONS_PER_DAY = 1  # الحد الأقصى اليومي، يمكن تغييره عند الحاجة
+
 async def send_notification(user_id, notification, category, index):
-    """إرسال إشعار إلى مستخدم معين"""
+    """إرسال إشعار إلى مستخدم معين مع التأكد من عدم تجاوز الحد اليومي"""
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get() or {}
+
+    today_date = datetime.datetime.now().strftime("%Y-%m-%d")
+    
+    # إعادة تعيين العداد إذا كان اليوم مختلفًا عن اليوم المسجل
+    if user_data.get("last_notification_date") != today_date:
+        user_ref.update({"notification_number": 0, "last_notification_date": today_date})
+
+    # التحقق من الحد اليومي
+    if user_data.get("notification_number", 0) >= MAX_NOTIFICATIONS_PER_DAY:
+        print(f"⚠️ تجاوز المستخدم {user_id} الحد اليومي للإشعارات ({MAX_NOTIFICATIONS_PER_DAY}).")
+        return False
+
     message = (f"\U0001F514 *{notification.get('title', 'بدون عنوان')}*\n\n"
                f"{notification.get('description', 'لا يوجد وصف')}\n\n"
                f"[\U0001F517 مزيد من التفاصيل]({notification.get('link', '#')})")
     media = [InputMediaPhoto(notification['image_url'])] if notification.get('image_url') else []
-    
+
     try:
         await bot.send_message(chat_id=user_id, text=message, parse_mode="Markdown", disable_web_page_preview=False)
         if media:
             await bot.send_media_group(chat_id=user_id, media=media)
+
+        # تحديث عدد الإشعارات المرسلة اليوم
+        user_ref.update({"notification_number": user_data.get("notification_number", 0) + 1})
+
         return True  # نجاح الإرسال
     except (Forbidden, BadRequest) as e:
         print(f"⚠️ لم يتمكن المستخدم {user_id} من استقبال الإشعار: {e}")
     except Exception as e:
         print(f"⚠️ خطأ غير متوقع أثناء إرسال الإشعار إلى {user_id}: {e}")
+
     return False  # فشل الإرسال
 
 async def check_notifications():
@@ -131,6 +152,5 @@ async def start_scheduler():
         except Exception as e:
             print(f"⚠️ خطأ أثناء تشغيل المجدول: {e}")
         await asyncio.sleep(10)
-
 
 __all__ = ["start_scheduler"]
