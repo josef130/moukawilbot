@@ -3,6 +3,8 @@ from telegram import BotCommand
 from handlers import start, help_command, stats, handle_question, button
 from user import add_user_commands
 from config import TELEGRAM_TOKEN
+import asyncio
+from notification import start_scheduler
 
 # دالة إعداد قائمة الأوامر في البوت (Bot Menu)
 async def set_bot_commands(application):
@@ -12,6 +14,9 @@ async def set_bot_commands(application):
         BotCommand("dashboard", "📊 عرض لوحة التحكم")
     ]
     await application.bot.set_my_commands(commands)
+
+async def start_services(application):
+    asyncio.create_task(start_scheduler())   
 
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
@@ -30,6 +35,9 @@ def main():
     
     # إعداد قائمة الأوامر عند بدء تشغيل البوت
     application.post_init = set_bot_commands
+
+    # تشغيل مجدول الإشعارات بشكل متزامن
+    application.post_init = start_services
 
     # تشغيل البوت
     application.run_polling()
