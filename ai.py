@@ -47,7 +47,7 @@ async def get_ai_response(update, context, message):
         response = openai.ChatCompletion.create(
             model="gpt-4o-mini",
             messages=prompt_messages,
-            max_tokens=300,
+            max_tokens=500,
             temperature=0.7
         )
         ai_answer = response.choices[0].message['content'].strip()
