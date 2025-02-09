@@ -10,7 +10,7 @@ from telegram.error import Forbidden, BadRequest
 bot = Bot(token=TELEGRAM_TOKEN)
 ALGERIA_TZ = pytz.timezone("Africa/Algiers")
 
-MAX_NOTIFICATIONS_PER_DAY = 1  # الحد الأقصى اليومي، يمكن تغييره عند الحاجة
+MAX_NOTIFICATIONS_PER_DAY = 1  # الحد الأقصى اليومي لكل مستخدم، يمكن تغييره عند الحاجة
 
 async def send_notification(user_id, notification, category, index):
     """إرسال إشعار إلى مستخدم معين مع التأكد من عدم تجاوز الحد اليومي"""
@@ -129,17 +129,27 @@ async def check_notifications():
         sleep_time = 10 if urgent_notifications else 60
 
         for category, index, notification, _ in urgent_notifications:
+            # تأكيد أن الإشعار لم يتم إرساله بالفعل
+            notification_ref = notifications_ref.child(category).child(str(index))
+            notification_data = notification_ref.get()
+            if notification_data.get("sent", False):
+                continue
+
             success_count = sum([await send_notification(user_id, notification, category, index) for user_id in users.keys()])
-            db.reference(f'notifications/{category}/{index}/delivered').set(success_count)
-            notifications_ref.child(category).child(str(index)).update({"sent": True})
+            notification_ref.update({"delivered": success_count, "sent": True})
 
         if urgent_notifications and normal_notifications:
             await asyncio.sleep(30)
 
         for category, index, notification, _ in normal_notifications:
+            # تأكيد أن الإشعار لم يتم إرساله بالفعل
+            notification_ref = notifications_ref.child(category).child(str(index))
+            notification_data = notification_ref.get()
+            if notification_data.get("sent", False):
+                continue
+
             success_count = sum([await send_notification(user_id, notification, category, index) for user_id in users.keys()])
-            db.reference(f'notifications/{category}/{index}/delivered').set(success_count)
-            notifications_ref.child(category).child(str(index)).update({"sent": True})
+            notification_ref.update({"delivered": success_count, "sent": True})
 
         await asyncio.sleep(sleep_time)
     except Exception as e:
