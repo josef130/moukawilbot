@@ -40,6 +40,11 @@ async def get_ai_response(update, context, message):
         {"role": "system", "content": f"المعلومات المتوفرة للإجابة:\n\n{firebase_context}"},
     ]
 
+    # ✅ إضافة تاريخ اليوم إلى المحادثة لمساعدة الذكاء الاصطناعي على فهم التواريخ
+    from datetime import datetime
+    today_date = datetime.today().strftime('%Y-%m-%d')
+    prompt_messages.insert(1, {"role": "system", "content": f"تاريخ اليوم هو {today_date}. استخدمه عند الحاجة للإجابة على الأسئلة."})
+
     for question in context.user_data["ai_conversation"][:-1]:
         prompt_messages.append({"role": "user", "content": question})
 
