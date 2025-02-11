@@ -1,7 +1,6 @@
 import asyncio
 import datetime
 import pytz
-import threading
 from telegram import Bot, InputMediaPhoto
 from firebase_admin import db
 from config import TELEGRAM_TOKEN

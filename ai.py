@@ -26,6 +26,8 @@ async def get_ai_response(update, context, message):
 
     # 🔹 استرداد بيانات Firebase
     firebase_data = fetch_all_sections_from_firebase()
+    if not firebase_data:
+        print("⚠ لا توجد بيانات مسترجعة من Firebase!")
     firebase_context = "\n".join(
         [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
     )

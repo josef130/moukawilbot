@@ -1,7 +1,7 @@
 from utils import normalize_text
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
-from database import log_user, get_user_count, load_stats, fetch_all_sections_from_firebase, log_question_ai, increment_answer_count, save_stats
+from database import log_user, get_user_count, load_stats, log_question_ai, increment_answer_count, save_stats
 from ai import get_ai_response
 from media_utils import send_images_slideshow
 from config import category_mapping

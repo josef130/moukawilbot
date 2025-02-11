@@ -2,7 +2,6 @@ from firebase_admin import db
 from datetime import datetime
 from user import handle_account_buttons  # استيراد دالة الأزرار من user.py
 from telegram import Update
-from telegram.ext import CallbackContext
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 async def redeem_voucher(user_id, code, update, context):
