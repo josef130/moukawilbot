@@ -5,6 +5,11 @@ TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبد�
 # TELEGRAM_TOKEN LIVE : 7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY
 OPENAI_API_KEY = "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"
 
+DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
+ADMIN_ID = 6642423029  # معرف الأدمن
+PAYMENT_TIMEOUT_HOURS = 24  # المدة الزمنية قبل إلغاء الطلبات غير المدفوعة (بالساعات)
+
+
 # طرق الدفع المتاحة
 PAYMENT_METHODS = {
     "baridimob": "📲 بريدي موب",
