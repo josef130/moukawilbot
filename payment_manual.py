@@ -127,7 +127,7 @@ async def select_payment_amount(update: Update, context: CallbackContext):
         f"🟢 <b>النقاط المستلمة:</b> {points} نقطة\n\n"
         f"📌 <b>قم بالدفع إلى الحساب التالي:</b>\n"
         f"<pre>{payment_account}</pre>\n\n"
-        f"💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع'.</i>",
+        f"💡 <i> انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على ' تأكيد الدفع'.</i>",
         reply_markup=reply_markup,
         parse_mode="HTML"
     )
@@ -151,7 +151,7 @@ async def confirm_payment(update: Update, context: CallbackContext):
 
     # إرسال إشعار جديد للإدارة مع زر التأكيد أو الرفض
     admin_message = (
-        f"🔔 إشعار تأكيد الدفع:\n"
+        f"🔔 إشعار تأكيد استلام الدفع:\n"
         f"👤 المستخدم: {user.full_name}\n"
         f"📜 المعرف: @{user.username}\n"
         f"🆔 ID: {user.id}\n"
