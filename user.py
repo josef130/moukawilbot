@@ -3,9 +3,11 @@ from telegram.ext import CommandHandler, CallbackContext, CallbackQueryHandler, 
 from telegram.error import BadRequest, Forbidden
 from firebase_admin import db
 import datetime  # لاستعمال الوقت والتاريخ الحالي
-
-DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
-ADMIN_ID = 6642423029  # استبدل هذا بالمعرف الفعلي للمدير
+from payment_manual import add_payment_handlers
+from config import DEFAULT_BALANCE, ADMIN_ID  # استيراد القيم المشتركة من config.py
+from payment_manual import add_payment_handlers  # استيراد وظائف الدفع اليدوي
+import time
+from config import PAYMENT_TIMEOUT_HOURS
 
 # مساعدة التسجيل والتحقق من وجود المستخدم
 async def ensure_user_exists(user_id):
@@ -112,19 +114,14 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         await query.edit_message_text("🔹 اختر طريقة شحن الرصيد:", reply_markup=reply_markup)
 
     elif query.data == "manual_recharge":
-        user = update.effective_user
-        message_to_admin = (
-        f"🔔 طلب شحن يدوي:\n"
-        f"👤 المستخدم: {user.full_name}\n"
-        f"📜 المعرف: @{user.username}\n"
-        f"🆔 ID: {user.id}\n"
-        f"يرغب في إعادة شحن رصيده يدويًا."
-        )
-        try:
-            await context.bot.send_message(chat_id=ADMIN_ID, text=message_to_admin)
-            await query.edit_message_text("✅ تم إرسال طلبك إلى الإدارة. سيتم التواصل معك قريبًا.")
-        except (BadRequest, Forbidden) as e:
-            await query.edit_message_text("❌ حدث خطأ أثناء إرسال طلبك. يرجى المحاولة لاحقًا.")
+        keyboard = [
+        [InlineKeyboardButton("📲 BaridiMob", callback_data="select_method_baridimob")],
+        [InlineKeyboardButton("🅿️ PayPal", callback_data="select_method_paypal")],
+        [InlineKeyboardButton("₿ Binance", callback_data="select_method_crypto")],
+        [InlineKeyboardButton("❌ إلغاء", callback_data="cancel")]
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        await query.edit_message_text("🔹 اختر طريقة الدفع:", reply_markup=reply_markup)
 
     elif query.data == "voucher_recharge":
         await query.edit_message_text("🎟️ من فضلك , أدخل كود القسيمة:")
@@ -307,6 +304,39 @@ async def deduct_points(user_id, points=10):
     user_ref.set(new_balance)
     return new_balance  
 
+async def check_pending_payments():
+    """فحص الطلبات المعلقة وإلغاء الطلبات التي لم يتم الدفع لها بعد الوقت المحدد"""
+    manual_payments_ref = db.reference('manual_payments')
+    payments = manual_payments_ref.get()
+
+    if not payments:
+        return
+
+    current_time = int(time.time())
+
+    for user_id, payment in payments.items():
+        if payment["status"] == "pending":
+            payment_time = payment.get("timestamp", 0)
+            elapsed_hours = (current_time - payment_time) / 3600
+
+            if elapsed_hours >= PAYMENT_TIMEOUT_HOURS:
+                # تحديث حالة الطلب إلى "canceled"
+                manual_payments_ref.child(user_id).update({"status": "canceled"})
+
+                # إرسال إشعار للإدارة والمستخدم
+                await db.reference(f'bot_users/{user_id}/notifications').push({
+                    "message": "❌ تم إلغاء طلب الشحن لعدم الدفع في الوقت المحدد.",
+                    "timestamp": current_time
+                })
+                await context.bot.send_message(chat_id=user_id, text="❌ تم إلغاء طلب الشحن الخاص بك لعدم الدفع خلال 24 ساعة.")
+
+                await context.bot.send_message(chat_id=ADMIN_ID, text=f"⚠️ تم إلغاء طلب الشحن الخاص بالمستخدم ID: {user_id} بسبب التأخير في الدفع.")
+
+async def start_scheduler():
+    """جدولة فحص الطلبات غير المدفوعة كل ساعة"""
+    while True:
+        await check_pending_payments()
+        await asyncio.sleep(3600)  # التحقق كل ساعة
 
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
@@ -317,3 +347,6 @@ def add_user_commands(application):
     application.add_handler(CallbackQueryHandler(confirm_transfer, pattern="^confirm_transfer$"))
     application.add_handler(CallbackQueryHandler(cancel_transfer, pattern="^cancel_transfer$"))
     application.add_handler(CallbackQueryHandler(handle_account_buttons, pattern="^(recharge_balance|view_history|current_balance|exit|manual_recharge|voucher_recharge|transfer_points|confirm_transfer|cancel_transfer|back_to_dashboard)$"))
+
+    # 🔹 إضافة دعم الدفع اليدوي
+    add_payment_handlers(application)

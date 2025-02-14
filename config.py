@@ -5,6 +5,21 @@ TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبد�
 # TELEGRAM_TOKEN LIVE : 7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY
 OPENAI_API_KEY = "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"
 
+# طرق الدفع المتاحة
+PAYMENT_METHODS = {
+    "baridimob": "📲 بريدي موب",
+    "paypal": "🅿️ PayPal",
+    "crypto": "₿ Binance"
+}
+
+
+# الحسابات الخاصة بالدفع لكل طريقة
+PAYMENT_ACCOUNTS = {
+    "baridimob": "00799999000860330551",
+    "paypal": "aymenehocine61@gmail.com",
+    "crypto": "391551141"
+}
+
 category_mapping = {
     'category1': 'الرئيسية',
     'category2': 'المقاول الذاتي',

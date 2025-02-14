@@ -5,6 +5,7 @@ from user import add_user_commands
 from config import TELEGRAM_TOKEN
 import asyncio
 from notification import start_scheduler
+from user import start_scheduler
 
 # متغير لتتبع حالة المجدول
 notification_task = None
@@ -22,6 +23,13 @@ async def start_services(application):
         BotCommand("dashboard", "📊 عرض لوحة التحكم")
     ]
     await application.bot.set_my_commands(commands)
+
+async def start_services(application):
+    """تشغيل مجدول الإشعارات وإعداد الأوامر."""
+    global notification_task
+    if notification_task is None or notification_task.done():
+        notification_task = asyncio.create_task(start_scheduler())  # تشغيل مجدول إلغاء الطلبات
+
 
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
