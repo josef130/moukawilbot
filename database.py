@@ -127,3 +127,13 @@ def deduct_user_points(user_id, points):
         return new_balance  # ✅ إرجاع الرصيد الجديد بدلاً من `True`
     
     return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد   
+
+def set_expert_status(user_id, status):
+    """ تحديث حالة الاستشارة في Firebase """
+    ref = db.reference(f'bot_users/{user_id}/expert_status')
+    ref.set(status)
+
+def get_expert_status(user_id):
+    """ استرجاع حالة الاستشارة من Firebase """
+    ref = db.reference(f'bot_users/{user_id}/expert_status')
+    return ref.get() or "false"
