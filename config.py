@@ -8,7 +8,7 @@ OPENAI_API_KEY = "sk-proj-shB8tJSYgZFmVtjIJx2VOC5CX6EHBujmDAf0zZ6Xul3535rFgmu2uQ
 DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
 ADMIN_ID = 6642423029  # معرف الأدمن
 PAYMENT_TIMEOUT_HOURS = 24  # المدة الزمنية قبل إلغاء الطلبات غير المدفوعة (بالساعات)
-
+CONSULTATION_COST = 50  # تكلفة كل رسالة أثناء الاستشارة
 
 # طرق الدفع المتاحة
 PAYMENT_METHODS = {

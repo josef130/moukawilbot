@@ -112,3 +112,18 @@ def save_stats():
         'open_ai_answers_count': open_ai_answers_count,
         'section_usage': section_usage
     })
+
+def get_user_balance(user_id):
+    ref = db.reference(f'bot_users/{user_id}/balance')
+    return ref.get() or 0
+
+def deduct_user_points(user_id, points):
+    ref = db.reference(f'bot_users/{user_id}/balance')
+    balance = ref.get() or 0  # ✅ جلب الرصيد الحالي، إذا كان غير موجود فالقيمة الافتراضية 0
+
+    if balance >= points:
+        new_balance = balance - points
+        ref.set(new_balance)  # ✅ تحديث الرصيد الجديد
+        return new_balance  # ✅ إرجاع الرصيد الجديد بدلاً من `True`
+    
+    return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد   

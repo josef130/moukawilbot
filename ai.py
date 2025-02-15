@@ -4,49 +4,62 @@ from database import fetch_all_sections_from_firebase
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
-from database import log_question_ai
+from database import log_question_ai, fetch_all_sections_from_firebase, log_question_ai
+from config import ADMIN_ID  # ✅ إصلاح الخطأ بإضافة هذا السطر
+import logging
+from datetime import datetime
 
 openai.api_key = OPENAI_API_KEY
 
+# ✅ استخدام `context.bot_data` بدلاً من الاستيراد المباشر
+def is_user_in_consultation(context, user_id):
+    return context.bot_data.get("active_consultations", {}).get(user_id) is not None
+
 async def get_ai_response(update, context, message):
+    """التعامل مع الذكاء الاصطناعي والردود الذكية"""
+    user_id = update.effective_user.id
+
+    # ✅ منع الذكاء الاصطناعي من الرد أثناء الاستشارة
+    if user_id in context.bot_data.get("active_consultations", {}):
+        logging.warning(f"⚠ User {user_id} is in consultation. AI response blocked.")
+        return  
+
+    logging.info(f"🤖 AI is processing message from user {user_id}: {message}")
+
     # 🔹 تسجيل السؤال في Firebase
     log_question_ai(message)
 
-    # 🔹 التحقق مما إذا كان نفس السؤال قد تم الإجابة عليه بالفعل
+    # 🔹 التحقق مما إذا كان نفس السؤال قد تم إرساله من قبل
     last_question = context.user_data.get("last_question")
     last_answer = context.user_data.get("last_ai_response")
-    
-    if last_question == message:
-        print("⚠ نفس السؤال تم إرساله مجددًا، لن يتم تكرار الإجابة.")
+
+    if last_question == message and last_answer:
+        logging.info("⚠ نفس السؤال تم إرساله مجددًا، لن يتم تكرار الإجابة.")
         await update.message.reply_text(last_answer, parse_mode='HTML')
         return  # 🚫 إيقاف المعالجة هنا لتجنب الرد مرتين
 
     # 🔹 تحديث السؤال الأخير
     context.user_data["last_question"] = message
 
-    # 🔹 استرداد بيانات Firebase
+    # 🔹 استرداد بيانات Firebase للإجابة
     firebase_data = fetch_all_sections_from_firebase()
-    if not firebase_data:
-        print("⚠ لا توجد بيانات مسترجعة من Firebase!")
     firebase_context = "\n".join(
         [f"القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
-    )
+    ) if firebase_data else "❌ لا توجد بيانات متاحة في قاعدة المعرفة."
 
-    # 🔹 تحديث المحادثة
+    # 🔹 إدارة المحادثة والسياق
     context.user_data.setdefault("ai_conversation", []).append(message)
-    context.user_data["ai_conversation"] = context.user_data["ai_conversation"][-5:]
+    context.user_data["ai_conversation"] = context.user_data["ai_conversation"][-5:]  # الاحتفاظ بآخر 5 أسئلة فقط
 
     # 🔹 تحضير طلب الذكاء الاصطناعي
+    today_date = datetime.today().strftime('%Y-%m-%d')
     prompt_messages = [
         {"role": "system", "content": "أجب فقط عن السؤال الجديد دون تكرار الأجوبة السابقة."},
+        {"role": "system", "content": f"تاريخ اليوم هو {today_date}. استخدمه عند الحاجة للإجابة على الأسئلة."},
         {"role": "system", "content": f"المعلومات المتوفرة للإجابة:\n\n{firebase_context}"},
     ]
 
-    # ✅ إضافة تاريخ اليوم إلى المحادثة لمساعدة الذكاء الاصطناعي على فهم التواريخ
-    from datetime import datetime
-    today_date = datetime.today().strftime('%Y-%m-%d')
-    prompt_messages.insert(1, {"role": "system", "content": f"تاريخ اليوم هو {today_date}. استخدمه عند الحاجة للإجابة على الأسئلة."})
-
+    # إضافة المحادثة السابقة
     for question in context.user_data["ai_conversation"][:-1]:
         prompt_messages.append({"role": "user", "content": question})
 
@@ -63,27 +76,28 @@ async def get_ai_response(update, context, message):
 
         # ✅ منع إرسال نفس الإجابة مرتين متتاليتين
         if last_answer == ai_answer:
-            print("⚠ نفس الإجابة، لن يتم إرسالها مجددًا.")
+            logging.info("⚠ نفس الإجابة، لن يتم إرسالها مجددًا.")
             return
 
         # 🔹 تحديث الإجابة الأخيرة
         context.user_data["last_ai_response"] = ai_answer
 
-        # 🔹 جلب المصادر والوسائط إن وجدت
+        # 🔹 البحث عن المصادر والوسائط إن وجدت
         related_data = [
             data for data in firebase_data
             if message.lower() in data['question'].lower() or message.lower() in data['answer'].lower()
-        ]
+        ] if firebase_data else []
+
         sources = [data['source_link'] for data in related_data if data.get('source_link')]
         image_urls = [data['image_url'] for data in related_data if data.get('image_url')]
         video_urls = [data['video_url'] for data in related_data if data.get('video_url')]
 
-        # 🔹 إرسال الإجابة
+        # 🔹 إرسال الإجابة النهائية
         await display_ai_answer(update, context, ai_answer, sources, image_urls, video_urls)
 
     except Exception as e:
-        print(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
-        await update.message.reply_text("حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
+        logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
+        await update.message.reply_text("❌ حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
 
 async def display_ai_answer(update, context, answer, sources, image_urls, video_urls):
     """يعرض الإجابة + الأزرار التفاعلية"""
