@@ -4,10 +4,9 @@ from telegram.error import BadRequest, Forbidden
 from firebase_admin import db
 import datetime  # لاستعمال الوقت والتاريخ الحالي
 from payment_manual import add_payment_handlers
-from config import DEFAULT_BALANCE, ADMIN_ID  # استيراد القيم المشتركة من config.py
+from config import DEFAULT_BALANCE, ADMIN_ID, PAYMENT_TIMEOUT_HOURS
 from payment_manual import add_payment_handlers  # استيراد وظائف الدفع اليدوي
 import time
-from config import PAYMENT_TIMEOUT_HOURS
 
 # مساعدة التسجيل والتحقق من وجود المستخدم
 async def ensure_user_exists(user_id):
@@ -47,6 +46,7 @@ async def show_account_dashboard(update: Update, context: CallbackContext):
         [InlineKeyboardButton("💳 شحن الرصيد", callback_data="recharge_balance")],
         [InlineKeyboardButton("📜 سجل العمليات", callback_data="view_history")],
         [InlineKeyboardButton("💰 الرصيد الحالي", callback_data="current_balance")],
+        [InlineKeyboardButton("🧑‍💼 استشارة خبير", callback_data="request_consultation")],
         [InlineKeyboardButton("❌ خروج", callback_data="exit")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -143,6 +143,9 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
     elif query.data == "transfer_points":
         await query.edit_message_text("🔹 أدخل اسم المستخدم الذي تريد الإرسال إليه:")
         context.user_data["waiting_for_username"] = True  # تفعيل وضع انتظار اسم المستخدم
+
+    elif query.data == "request_consultation":
+        await request_consultation(update, context)    
 
 # طلب اسم المستخدم وعدد النقاط
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
