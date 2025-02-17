@@ -54,33 +54,21 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         pass
 
-from database import set_expert_status, get_expert_status  # استيراد الدوال الجديدة
-
 async def request_consultation(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
-    user_username = update.effective_user.username or f"User{user_id}"
-
-    # ✅ التحقق من حالة المستخدم في Firebase
-    if get_expert_status(user_id) == "true":
-        # ✅ حذف لوحة التحكم إذا كانت موجودة
-        try:
-            await update.callback_query.message.edit_reply_markup(reply_markup=None)
-        except Exception:
-            pass  # تجاهل أي خطأ إذا لم تكن هناك لوحة تحكم
-
-        # ✅ إرسال رسالة واضحة للمستخدم بدلًا من إشعار سريع يختفي
-        await update.callback_query.message.reply_text("❌ لديك استشارة جارية بالفعل! لا يمكنك تقديم طلب جديد حتى تنهي الاستشارة الحالية.")
+    user_username = update.effective_user.username
+    if not user_username:
+        user_username = f"User{user_id}"
+    else:
+        user_username = f"@{user_username}"
+    active_consultations = context.bot_data.get("active_consultations", {})
+    if user_id in active_consultations:
+        await update.callback_query.answer("❌ لديك استشارة جارية بالفعل!")
         return
-
     try:
         await update.callback_query.message.delete()
     except Exception:
         pass
-
-    # ✅ تعيين `expert_status = "true"` لمنع الطلبات المتكررة
-    set_expert_status(user_id, "true")
-
-    # ✅ إرسال الطلب إلى الأدمن
     await context.bot.send_message(
         ADMIN_ID,
         text=f"📢 طلب استشارة جديد من المستخدم {user_username}.",
@@ -89,63 +77,34 @@ async def request_consultation(update: Update, context: ContextTypes.DEFAULT_TYP
             [InlineKeyboardButton("❌ رفض", callback_data=f"reject_{user_id}")]
         ])
     )
-
-    # ✅ إرسال رسالة التأكيد للمستخدم وحفظ معرف الرسالة
-    request_message = await context.bot.send_message(user_id, "⏳ تم إرسال طلبك، انتظر موافقة الإدارة.")
-    context.bot_data[f"consultation_request_{user_id}"] = request_message.message_id
+    await context.bot.send_message(update.effective_user.id, "⏳ تم إرسال طلبك، انتظر موافقة الادارة.")
 
 async def handle_admin_response(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     action, user_id = query.data.split("_")
     user_id = int(user_id)
     user_chat = await context.bot.get_chat(user_id)
-    user_username = query.from_user.username
+    user_username = user_chat.username
     if not user_username:
-        user_username = f"User{user_id}"  # استخدام معرف المستخدم في حالة عدم توفر اسم المستخدم
+        user_username = f"User{user_id}"
     else:
-        user_username = f"@{user_username}"  # إضافة "@" قبل اسم المستخدم
-
+        user_username = f"@{user_username}"
+    
     if action == "approve":
-      set_expert_status(user_id, "true")  # تأكيد أن المستخدم في حالة استشارة
-      context.bot_data.setdefault("active_consultations", {})[user_id] = ADMIN_ID
-      context.bot_data["active_consultations"][ADMIN_ID] = user_id
-
-      # ✅ إنشاء زر إنهاء الاستشارة للأدمن والمستخدم
-      keyboard = [[InlineKeyboardButton("🚫 إنهاء الاستشارة", callback_data="end_consultation")]]
-      reply_markup = InlineKeyboardMarkup(keyboard)
-
-      # ✅ حذف رسالة الطلب إن كانت موجودة
-      request_message_id = context.bot_data.get(f"consultation_request_{user_id}")
-      if request_message_id:
-        try:
-            await context.bot.delete_message(chat_id=user_id, message_id=request_message_id)
-            del context.bot_data[f"consultation_request_{user_id}"]
-        except Exception:
-            pass
-
-      # ✅ إرسال رسالة القبول مع زر إنهاء الاستشارة للمستخدم
-      await context.bot.send_message(user_id, "✅ تم قبول استشارتك، يمكنك الآن الدردشة مباشرة مع المستشار.", reply_markup=reply_markup)
-
-      # ✅ إرسال نفس الزر إلى الأدمن
-      await context.bot.send_message(ADMIN_ID, f"📢 المستخدم {user_username} بدأ استشارة معك.", reply_markup=reply_markup)
-
-      await query.message.edit_text("🟢 استشارة جارية مع المستخدم.")
-
+        context.bot_data.setdefault("active_consultations", {})[user_id] = ADMIN_ID
+        context.bot_data["active_consultations"][ADMIN_ID] = user_id
+        active_consultations[user_id] = ADMIN_ID  
+        active_consultations[ADMIN_ID] = user_id  
+        keyboard = [[InlineKeyboardButton("🚫 إنهاء الاستشارة", callback_data="end_consultation")]]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        await context.bot.send_message(user_id, "✅ تم قبول استشارتك، يمكنك الآن الدردشة مباشرة مع المستشار.", reply_markup=reply_markup)
+        await context.bot.send_message(ADMIN_ID, f"📢 المستخدم {user_username} بدأ استشارة معك.", reply_markup=reply_markup)
+        await query.message.edit_text("🟢 استشارة جارية مع المستخدم.")
+    
     elif action == "reject":
-      set_expert_status(user_id, "false")  # إرجاع الحالة إلى false للسماح بتقديم طلب جديد
-
-      # حذف رسالة الطلب إذا كانت موجودة
-      request_message_id = context.bot_data.get(f"consultation_request_{user_id}")
-      if request_message_id:
-        try:
-            await context.bot.delete_message(chat_id=user_id, message_id=request_message_id)
-            del context.bot_data[f"consultation_request_{user_id}"]
-        except Exception:
-            pass
-
-      # إرسال إشعار الرفض للمستخدم
-      await context.bot.send_message(user_id, "❌ تم رفض طلب الاستشارة الخاص بك من قبل الإدارة.")
-      await query.message.edit_text("❌ تم رفض الطلب.")
+        # هنا يتم التعامل مع رفض الاستشارة
+        await context.bot.send_message(user_id, "❌ تم رفض طلب الاستشارة الخاص بك من قبل الإدارة.")
+        await query.message.edit_text(f"❌ تم رفض طلب {user_username}.")
 
 async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
@@ -193,65 +152,47 @@ async def end_consultation(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = query.from_user.id
     user_username = query.from_user.username
     if not user_username:
-        user_username = f"User{user_id}"  # استخدام معرف المستخدم في حالة عدم توفر اسم المستخدم
+        user_username = f"User{user_id}"
     else:
-        user_username = f"@{user_username}"  # إضافة "@" قبل اسم المستخدم
-
+        user_username = f"@{user_username}"
     active_consultations = context.bot_data.get("active_consultations", {})
-
-    if user_id in active_consultations:
-        user_in_chat = active_consultations.get(ADMIN_ID)
+    if user_id in active_consultations and active_consultations[user_id] == ADMIN_ID:
         admin_id = active_consultations.pop(user_id, None)
-        if admin_id:
+        if admin_id is not None:
             active_consultations.pop(admin_id, None)
             context.bot_data["active_consultations"] = active_consultations
-
-        # ✅ تحديث حالة المستخدم في Firebase للسماح بطلب جديد
-        set_expert_status(user_in_chat, "false")
-
-        try:
-            await query.message.edit_reply_markup(reply_markup=None)
-            await context.bot.send_message(admin_id, f"🛑 المستخدم {user_username} أنهى الاستشارة. يمكنك الآن العودة للإجابات الذكية.")
-        except Exception:
-            pass
-
-        await query.answer("🔚 تم إنهاء الاستشارة. يمكنك طلب استشارة جديدة الآن.")
-
+            try:
+                await query.message.edit_reply_markup(reply_markup=None)
+                await context.bot.send_message(admin_id, f"🛑 المستخدم {user_username} أنهى الاستشارة. يمكنك الآن العودة للإجابات الذكية.")
+            except Exception:
+                pass
+        await context.bot.send_message(user_id, "🛑 تم إنهاء الاستشارة. يمكنك طلب استشارة جديدة الآن.")
     elif user_id == ADMIN_ID:
         user_in_chat = active_consultations.get(ADMIN_ID)
-        if user_in_chat:
+        if user_in_chat is not None:
             active_consultations.pop(ADMIN_ID, None)
             active_consultations.pop(user_in_chat, None)
             context.bot_data["active_consultations"] = active_consultations
-
-            # ✅ تحديث `expert_status` للمستخدم الذي كان في الاستشارة
-            set_expert_status(user_in_chat, "false")
-
             try:
                 await query.message.edit_reply_markup(reply_markup=None)
-                await context.bot.send_message(user_in_chat, "🛑  تم إنهاء الاستشارة من المستشار، يمكنك طلب استشارة جديدة.")
+                await context.bot.send_message(user_in_chat, "🛑  تم انهاء الاستشارة من المستشار , يمكنك العودة للإجابات الذكية .")
             except Exception:
                 pass
-
-        await query.answer("✅ جميع الاستشارات مغلقة.")
+        await context.bot.send_message(user_id, "❌ جميع الاستشارات مغلقة.")
+    else:
+        await context.bot.send_message(user_id, "❌ لا يوجد استشارة نشطة.")
 
 async def expert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     user_username = update.effective_user.username
     if not user_username:
-        user_username = f"User{user_id}"  # استخدام معرف المستخدم في حالة عدم توفر اسم المستخدم
+        user_username = f"User{user_id}"
     else:
-        user_username = f"@{user_username}"  # إضافة "@" قبل اسم المستخدم
-
-    # ✅ التحقق من حالة المستخدم في Firebase
-    if get_expert_status(user_id) == "true":
-        await update.message.reply_text("❌ لديك استشارة جارية بالفعل! لا يمكنك تقديم طلب جديد حتى تنهي الاستشارة الحالية.")
+        user_username = f"@{user_username}"
+    active_consultations = context.bot_data.get("active_consultations", {})
+    if user_id in active_consultations:
+        await update.message.reply_text("❌ لديك استشارة جارية بالفعل!")
         return
-
-    # ✅ تعيين `expert_status = "true"` لمنع الطلبات المتكررة
-    set_expert_status(user_id, "true")
-
-    # ✅ إرسال الطلب إلى الأدمن
     await context.bot.send_message(
         ADMIN_ID,
         text=f"📢 طلب استشارة جديد من المستخدم {user_username}.",
@@ -260,10 +201,7 @@ async def expert(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("❌ رفض", callback_data=f"reject_{user_id}")]
         ])
     )
-
-    # ✅ إرسال رسالة التأكيد للمستخدم وحفظ معرف الرسالة
-    request_message = await update.message.reply_text("⏳ تم إرسال طلبك، انتظر موافقة الإدارة.")
-    context.bot_data[f"consultation_request_{user_id}"] = request_message.message_id
+    await update.message.reply_text("⏳ تم إرسال طلبك، انتظر موافقة الادارة.")
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
