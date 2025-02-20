@@ -128,12 +128,15 @@ def deduct_user_points(user_id, points):
     
     return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد   
 
-def set_expert_status(user_id, status):
+async def set_expert_status(user_id, status):
     """ تحديث حالة الاستشارة في Firebase """
-    ref = db.reference(f'bot_users/{user_id}/expert_status')
+    ref = db.reference(f'bot_users/{user_id}/expert_order')
     ref.set(status)
 
-def get_expert_status(user_id):
+async def get_expert_status(user_id):
     """ استرجاع حالة الاستشارة من Firebase """
-    ref = db.reference(f'bot_users/{user_id}/expert_status')
-    return ref.get() or "false"
+    ref = db.reference(f'bot_users/{user_id}/expert_order')
+    status = ref.get()
+    if status is None:
+        return "false"
+    return status
