@@ -22,7 +22,7 @@ async def log_user(update: Update):
     new_data = {
         'first_name': user.first_name or "unknown",
         'last_name': user.last_name or "unknown",
-        'username': user.username.lower() or "unknown",
+        'username': user.username.lower() if user.username else "unknown",
         'language_code': user.language_code or "unknown",
         'added_at': update.message.date.isoformat()
     }

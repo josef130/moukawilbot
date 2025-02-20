@@ -64,10 +64,11 @@ async def request_consultation(update: Update, context: ContextTypes.DEFAULT_TYP
     user_id = update.effective_user.id
     user_username = update.effective_user.username
 
-    if not user_username:
-        user_username = f"User{user_id}"
+    # إنشاء رابط المستخدم حسب توفر اليوزرنيم
+    if user_username:
+        profile_link = f"@{user_username}"
     else:
-        user_username = f"@{user_username}"
+        profile_link = f"[User{user_id}](tg://user?id={user_id})"  # رابط مباشر للملف الشخصي
 
     # استرجاع حالة المستخدم من Firebase
     current_status = await get_expert_status(user_id)
@@ -88,7 +89,8 @@ async def request_consultation(update: Update, context: ContextTypes.DEFAULT_TYP
         pass
     await context.bot.send_message(
         ADMIN_ID,
-        text=f"📢 طلب استشارة جديد من المستخدم {user_username}.",
+        text=f"📢 طلب استشارة جديد من المستخدم {profile_link}.",
+        parse_mode="Markdown",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("✅ موافقة", callback_data=f"approve_{user_id}")],
             [InlineKeyboardButton("❌ رفض", callback_data=f"reject_{user_id}")]
@@ -105,28 +107,30 @@ async def handle_admin_response(update: Update, context: ContextTypes.DEFAULT_TY
     user_id = int(user_id)
     user_chat = await context.bot.get_chat(user_id)
     user_username = user_chat.username
-    if not user_username:
-        user_username = f"User{user_id}"
+
+    # إنشاء رابط المستخدم حسب توفر اليوزرنيم
+    if user_username:
+        profile_link = f"@{user_username}"
     else:
-        user_username = f"@{user_username}"
+        profile_link = f"[User{user_id}](tg://user?id={user_id})"
     
     if action == "approve":
-        await set_expert_status(user_id, "true")
         context.bot_data.setdefault("active_consultations", {})[user_id] = ADMIN_ID
         context.bot_data["active_consultations"][ADMIN_ID] = user_id
         active_consultations[user_id] = ADMIN_ID  
         active_consultations[ADMIN_ID] = user_id  
         keyboard = [[InlineKeyboardButton("🚫 إنهاء الاستشارة", callback_data="end_consultation")]]
         reply_markup = InlineKeyboardMarkup(keyboard)
+        await set_expert_status(user_id, "false")
         await context.bot.send_message(user_id, "✅ تم قبول استشارتك، يمكنك الآن الدردشة مباشرة مع المستشار.", reply_markup=reply_markup)
-        await context.bot.send_message(ADMIN_ID, f"📢 المستخدم {user_username} بدأ استشارة معك.", reply_markup=reply_markup)
+        await context.bot.send_message(ADMIN_ID, f"📢 المستخدم {profile_link} بدأ استشارة معك.", reply_markup=reply_markup, parse_mode="Markdown")
         await query.message.edit_text("🟢 استشارة جارية مع المستخدم.")
     
     elif action == "reject":
         await set_expert_status(user_id, "false")  # إعادة الحالة إلى False
         # هنا يتم التعامل مع رفض الاستشارة
         await context.bot.send_message(user_id, "❌ تم رفض طلب الاستشارة الخاص بك من قبل الإدارة.")
-        await query.message.edit_text(f"❌ تم رفض طلب {user_username}.")
+        await query.message.edit_text(f"❌ تم رفض طلب {profile_link}.", parse_mode="Markdown")
 
 async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
@@ -177,10 +181,12 @@ async def end_consultation(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # تحديث حالة الاستشارة إلى False في Firebase
     await set_expert_status(user_id, "false")
 
-    if not user_username:
-        user_username = f"User{user_id}"
+    # إنشاء رابط المستخدم حسب توفر اليوزرنيم
+    if user_username:
+        profile_link = f"@{user_username}"
     else:
-        user_username = f"@{user_username}"
+        profile_link = f"[User{user_id}](tg://user?id={user_id})"
+
     active_consultations = context.bot_data.get("active_consultations", {})
     if user_id in active_consultations and active_consultations[user_id] == ADMIN_ID:
         admin_id = active_consultations.pop(user_id, None)
@@ -189,7 +195,7 @@ async def end_consultation(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.bot_data["active_consultations"] = active_consultations
             try:
                 await query.message.edit_reply_markup(reply_markup=None)
-                await context.bot.send_message(admin_id, f"🛑 المستخدم {user_username} أنهى الاستشارة. يمكنك الآن العودة للإجابات الذكية.")
+                await context.bot.send_message(admin_id, f"🛑 المستخدم {profile_link} أنهى الاستشارة. يمكنك الآن العودة للإجابات الذكية.", parse_mode="Markdown")
             except Exception:
                 pass
         await context.bot.send_message(user_id, "🛑 تم إنهاء الاستشارة. يمكنك طلب استشارة جديدة الآن.")
@@ -214,12 +220,14 @@ async def end_consultation(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def expert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     user_username = update.effective_user.username
-    if not user_username:
-        user_username = f"User{user_id}"
-    else:
-        user_username = f"@{user_username}"
-    active_consultations = context.bot_data.get("active_consultations", {})
 
+    # إنشاء رابط المستخدم حسب توفر اليوزرنيم
+    if user_username:
+        profile_link = f"@{user_username}"
+    else:
+        profile_link = f"[User{user_id}](tg://user?id={user_id})"
+
+    active_consultations = context.bot_data.get("active_consultations", {})
 
     # التحقق مما إذا كان المستخدم لديه استشارة جارية بالفعل
     current_status = await get_expert_status(user_id)
@@ -233,7 +241,8 @@ async def expert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     await context.bot.send_message(
         ADMIN_ID,
-        text=f"📢 طلب استشارة جديد من المستخدم {user_username}.",
+        text=f"📢 طلب استشارة جديد من المستخدم {profile_link}.",
+        parse_mode="Markdown",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("✅ موافقة", callback_data=f"approve_{user_id}")],
             [InlineKeyboardButton("❌ رفض", callback_data=f"reject_{user_id}")]
