@@ -66,13 +66,13 @@ async def get_ai_response(update, context, message):
     prompt_messages.append({"role": "user", "content": f"السؤال الجديد فقط: {message}"})
 
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-4o-mini",
+        client = openai.OpenAI(api_key=OPENAI_API_KEY)  # إنشاء كائن العميل الجديد
+        response = client.chat.completions.create(
+            model="o3-mini",
             messages=prompt_messages,
-            max_tokens=500,
-            temperature=0.7
+            max_completion_tokens=500,
         )
-        ai_answer = response.choices[0].message['content'].strip()
+        ai_answer = response.choices[0].message.content.strip()  
 
         # ✅ منع إرسال نفس الإجابة مرتين متتاليتين
         if last_answer == ai_answer:
