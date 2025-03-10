@@ -5,6 +5,7 @@ import firebase_admin
 from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
+from config import DEFAULT_BALANCE
 
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
