@@ -9,6 +9,7 @@ DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم ج�
 ADMIN_ID = 6642423029  # معرف الأدمن
 PAYMENT_TIMEOUT_HOURS = 24  # المدة الزمنية قبل إلغاء الطلبات غير المدفوعة (بالساعات)
 CONSULTATION_COST = 50  # تكلفة كل رسالة أثناء الاستشارة
+ANSWER_COST = 10
 
 # طرق الدفع المتاحة
 PAYMENT_METHODS = {

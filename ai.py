@@ -1,6 +1,6 @@
 import openai
-from config import OPENAI_API_KEY
-from database import fetch_all_sections_from_firebase
+from config import OPENAI_API_KEY, ANSWER_COST
+from database import fetch_all_sections_from_firebase, deduct_points
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
@@ -18,6 +18,14 @@ def is_user_in_consultation(context, user_id):
 async def get_ai_response(update, context, message):
     """التعامل مع الذكاء الاصطناعي والردود الذكية"""
     user_id = update.effective_user.id
+
+    # ✅ التحقق من رصيد المستخدم قبل الرد
+    new_balance = deduct_points(user_id, deduction_type="answer")
+    if new_balance < 0:
+        await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
+        return  # 🚫 منع الرد إذا لم يكن هناك رصيد كافٍ
+
+    logging.info(f"✅ تم خصم {ANSWER_COST} نقطة من المستخدم {user_id}. الرصيد الجديد: {new_balance}")
 
     # ✅ منع الذكاء الاصطناعي من الرد أثناء الاستشارة
     if user_id in context.bot_data.get("active_consultations", {}):
@@ -66,13 +74,15 @@ async def get_ai_response(update, context, message):
     prompt_messages.append({"role": "user", "content": f"السؤال الجديد فقط: {message}"})
 
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-4o-mini",
-            messages=prompt_messages,
-            max_tokens=500,
-            temperature=0.7
+        client = openai.OpenAI(api_key=OPENAI_API_KEY)  # ✅ تمرير مفتاح API صراحةً
+
+        response = client.chat.completions.create(  # ✅ الاستدعاء الجديد للـ API
+          model="gpt-4o-mini",
+          messages=prompt_messages,
+          max_tokens=500,
+           temperature=0.7
         )
-        ai_answer = response.choices[0].message['content'].strip()
+        ai_answer = response.choices[0].message.content.strip()
 
         # ✅ منع إرسال نفس الإجابة مرتين متتاليتين
         if last_answer == ai_answer:

@@ -4,7 +4,7 @@ from telegram.error import BadRequest, Forbidden
 from firebase_admin import db
 import datetime  # لاستعمال الوقت والتاريخ الحالي
 from payment_manual import add_payment_handlers
-from config import DEFAULT_BALANCE, ADMIN_ID, PAYMENT_TIMEOUT_HOURS
+from config import DEFAULT_BALANCE, ADMIN_ID, PAYMENT_TIMEOUT_HOURS,ANSWER_COST
 from payment_manual import add_payment_handlers  # استيراد وظائف الدفع اليدوي
 import time
 
@@ -290,22 +290,6 @@ async def cancel_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await query.edit_message_text("❌ تم إلغاء عملية التحويل.")
     context.user_data.clear()
-
-# خصم النقاط عند طرح سؤال
-async def deduct_points(user_id, points=10):
-    user_ref = db.reference(f'bot_users/{user_id}/balance')
-    current_balance = user_ref.get()
-
-    if current_balance is None:
-        current_balance = DEFAULT_BALANCE  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
-        user_ref.set(current_balance)
-
-    if current_balance < points:
-        return -1  # إشارة إلى أن الرصيد غير كافٍ
-
-    new_balance = current_balance - points
-    user_ref.set(new_balance)
-    return new_balance  
 
 async def check_pending_payments():
     """فحص الطلبات المعلقة وإلغاء الطلبات التي لم يتم الدفع لها بعد الوقت المحدد"""

@@ -1,16 +1,17 @@
 from utils import normalize_text
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
-from database import log_user, get_user_count, load_stats, log_question_ai, increment_answer_count, save_stats
+from database import log_user, get_user_count, load_stats, log_question_ai, increment_answer_count, save_stats, deduct_points
 from ai import get_ai_response
 from media_utils import send_images_slideshow
 from config import category_mapping
-from user import deduct_points, show_account_dashboard  # استيراد وظائف خصم النقاط وعرض الحساب
+from user import show_account_dashboard  # استيراد وظائف خصم النقاط وعرض الحساب
 from voucher import redeem_voucher  # استيراد دالة قسيمة الشراء
 from user import handle_message  # استيراد وظيفة معالجة الرسائل
 from firebase_admin import db  # استيراد مرجع قاعدة البيانات
 from config import CONSULTATION_COST, ADMIN_ID
-from database import get_user_balance, deduct_user_points,set_expert_status, get_expert_status
+from database import set_expert_status, get_expert_status
+import logging
 
 active_consultations = {}  # {user_id: admin_id}
 
@@ -45,6 +46,21 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
     if user_id in context.bot_data.get("active_consultations", {}):
         return
+    
+    # تحميل الإحصائيات قبل تنفيذ أي عمليات
+    load_stats()
+
+    # التحقق من تحويل النقاط أو إدخال قسيمة
+    if context.user_data.get("waiting_for_username") or context.user_data.get("waiting_for_points"):
+        await handle_message(update, context)
+        return
+    
+    if context.user_data.get("waiting_for_voucher"):
+        context.user_data["waiting_for_voucher"] = False
+        voucher_code = update.message.text.strip()
+        await redeem_voucher(user_id, voucher_code, update, context)
+        return
+    
     message = update.message.text.strip()
     loading_message = await update.message.reply_text("🤖 جاري الإجابة...")
 
@@ -132,18 +148,33 @@ async def handle_admin_response(update: Update, context: ContextTypes.DEFAULT_TY
         await context.bot.send_message(user_id, "❌ تم رفض طلب الاستشارة الخاص بك من قبل الإدارة.")
         await query.message.edit_text(f"❌ تم رفض طلب {profile_link}.", parse_mode="Markdown")
 
+from config import CONSULTATION_COST, ADMIN_ID
+from database import deduct_points
+import logging
+from telegram import Update
+from telegram.ext import ContextTypes
+
 async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
-    new_balance = deduct_user_points(user_id, CONSULTATION_COST)
-    if new_balance < 0:
-        await update.message.reply_text("❌ انتهت نقاطك للاستشارة. سيتم إنهاء الجلسة تلقائيًا.")
-        await end_consultation(update, context)
-        return
     active_consultations = context.bot_data.get("active_consultations", {})
+
+    # ✅ التحقق مما إذا كان المستخدم داخل استشارة نشطة قبل خصم `CONSULTATION_COST`
+    if user_id in active_consultations and active_consultations[user_id] == ADMIN_ID:
+        new_balance = deduct_points(user_id, deduction_type="consultation")
+        if new_balance < 0:
+            await update.message.reply_text("❌ ليس لديك نقاط كافية لمواصلة الاستشارة. سيتم إنهاء الجلسة.")
+            await end_consultation(update, context)
+            return  # 🚫 إنهاء الجلسة
+
+        logging.info(f"✅ تم خصم {CONSULTATION_COST} نقطة من المستخدم {user_id}. الرصيد الجديد: {new_balance}")
+
     def has_media(message):
         media_fields = ['photo', 'audio', 'voice', 'document', 'video', 'video_note', 'animation', 'sticker']
         return any(getattr(message, field, None) for field in media_fields)
+
     chat_id = update.effective_chat.id
+
+    # ✅ إرسال الرسائل إلى المستشار إذا كان المستخدم في استشارة نشطة
     if user_id in active_consultations and active_consultations[user_id] == ADMIN_ID:
         if has_media(update.message):
             await context.bot.forward_message(
@@ -157,6 +188,8 @@ async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text=f"📩 {update.effective_user.first_name}: {update.message.text}"
             )
         return
+
+    # ✅ إرسال الرسائل من المستشار إلى المستخدم أثناء الاستشارة
     if user_id == ADMIN_ID and ADMIN_ID in active_consultations:
         user_in_chat = active_consultations[ADMIN_ID]
         if has_media(update.message):
@@ -171,6 +204,8 @@ async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text=f"🧑‍💼 المستشار: {update.message.text}"
             )
         return
+
+    # ✅ إذا لم يكن المستخدم في استشارة، يتم التعامل مع السؤال بشكل عادي (بدون خصم `CONSULTATION_COST`)
     await handle_question(update, context)
 
 async def end_consultation(update: Update, context: ContextTypes.DEFAULT_TYPE):

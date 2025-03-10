@@ -113,20 +113,36 @@ def save_stats():
         'section_usage': section_usage
     })
 
-def get_user_balance(user_id):
-    ref = db.reference(f'bot_users/{user_id}/balance')
-    return ref.get() or 0
+from config import DEFAULT_BALANCE  # ✅ استيراد DEFAULT_BALANCE
 
-def deduct_user_points(user_id, points):
-    ref = db.reference(f'bot_users/{user_id}/balance')
-    balance = ref.get() or 0  # ✅ جلب الرصيد الحالي، إذا كان غير موجود فالقيمة الافتراضية 0
+from config import DEFAULT_BALANCE, ANSWER_COST, CONSULTATION_COST
+from firebase_admin import db
 
-    if balance >= points:
-        new_balance = balance - points
-        ref.set(new_balance)  # ✅ تحديث الرصيد الجديد
-        return new_balance  # ✅ إرجاع الرصيد الجديد بدلاً من `True`
+# خصم النقاط عند طرح سؤال
+def deduct_points(user_id, deduction_type="answer"):
+    """
+    دالة موحدة لخصم النقاط بناءً على نوع العملية
+    - deduction_type="answer" → خصم `ANSWER_COST`
+    - deduction_type="consultation" → خصم `CONSULTATION_COST`
+    """
     
-    return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد   
+    ref = db.reference(f'bot_users/{user_id}/balance')
+    balance = ref.get()
+
+    # ✅ إذا لم يكن للمستخدم رصيد، يتم إعطاؤه `DEFAULT_BALANCE`
+    if balance is None:
+        balance = DEFAULT_BALANCE
+        ref.set(balance)
+
+    # ✅ تحديد نوع الخصم
+    cost = ANSWER_COST if deduction_type == "answer" else CONSULTATION_COST
+
+    if balance >= cost:
+        new_balance = balance - cost
+        ref.set(new_balance)  # ✅ تحديث الرصيد الجديد
+        return new_balance  # ✅ إرجاع الرصيد الجديد
+    
+    return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد
 
 async def set_expert_status(user_id, status):
     """ تحديث حالة الاستشارة في Firebase """
