@@ -333,6 +333,7 @@ async def start_scheduler():
         await check_pending_payments()
         await asyncio.sleep(3600)  # التحقق كل ساعة
 
+
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
     application.add_handler(CommandHandler("balance", get_balance))
