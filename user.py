@@ -8,6 +8,7 @@ from config import DEFAULT_BALANCE, ADMIN_ID, PAYMENT_TIMEOUT_HOURS,ANSWER_COST
 from payment_manual import add_payment_handlers  # استيراد وظائف الدفع اليدوي
 import time
 
+
 # مساعدة التسجيل والتحقق من وجود المستخدم
 async def ensure_user_exists(user_id):
     user_ref = db.reference(f'bot_users/{user_id}')

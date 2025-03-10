@@ -9,19 +9,15 @@ from user import show_account_dashboard  # استيراد وظائف خصم ال
 from voucher import redeem_voucher  # استيراد دالة قسيمة الشراء
 from user import handle_message  # استيراد وظيفة معالجة الرسائل
 from firebase_admin import db  # استيراد مرجع قاعدة البيانات
-<<<<<<< HEAD
 from config import CONSULTATION_COST, ADMIN_ID
 from database import set_expert_status, get_expert_status
 import logging
-=======
-from config import CONSULTATION_COST, ADMIN_ID, DEFAULT_BALANCE
-from database import get_user_balance, deduct_user_points,set_expert_status, get_expert_status
->>>>>>> b9ba3d11d215add626546fe75a78b5b19ce51225
 
 active_consultations = {}  # {user_id: admin_id}
 
 total_answers = 0
 open_ai_answers_count = 0
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
@@ -161,23 +157,6 @@ from telegram.ext import ContextTypes
 
 async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
-<<<<<<< HEAD
-=======
-    new_balance = deduct_user_points(user_id, CONSULTATION_COST)
-
-    # تأكد من تعيين الرصيد الافتراضي قبل الخصم
-    user_balance = get_user_balance(user_id)
-    if user_balance is None:
-        user_balance = DEFAULT_BALANCE
-
-    new_balance = deduct_user_points(user_id, CONSULTATION_COST)
-
-    if new_balance < 0:
-        await update.message.reply_text("❌ انتهت نقاطك للاستشارة. سيتم إنهاء الجلسة تلقائيًا.")
-        await end_consultation(update, context)
-        return
-    
->>>>>>> b9ba3d11d215add626546fe75a78b5b19ce51225
     active_consultations = context.bot_data.get("active_consultations", {})
 
     # ✅ التحقق مما إذا كان المستخدم داخل استشارة نشطة قبل خصم `CONSULTATION_COST`
