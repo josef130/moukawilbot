@@ -15,7 +15,7 @@ EXCHANGE_RATE = {  # معدل تحويل النقاط
 async def request_manual_recharge(update: Update, context: CallbackContext):
     keyboard = [[InlineKeyboardButton(name, callback_data=f"select_method_{key}")]
                 for key, name in PAYMENT_METHODS.items()]
-    keyboard.append([InlineKeyboardButton("❌ إلغاء", callback_data="cancel")])
+    keyboard.append([InlineKeyboardButton("❌ إلغاء", callback_data="cancel_payment")])
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.callback_query.message.edit_text("🔹 اختر طريقة الدفع:", reply_markup=reply_markup)
 
@@ -173,7 +173,11 @@ async def confirm_payment(update: Update, context: CallbackContext):
 
 async def cancel_payment(update: Update, context: CallbackContext):
     query = update.callback_query
-    user_id = query.data.split("_")[-1]
+    user_id = query.from_user.id  # ✅ اجلب معرف المستخدم مباشرة
+
+    # ✅ إذا كان هناك `user_id` في callback_data، استخدمه، وإلا استخدم معرف المستخدم
+    if "_" in query.data:
+        user_id = query.data.split("_")[-1]
 
     # تحديث الحالة في Firebase
     payment_ref = db.reference(f'manual_payments/{user_id}')
