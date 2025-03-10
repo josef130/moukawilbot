@@ -115,18 +115,28 @@ def save_stats():
 
 def get_user_balance(user_id):
     ref = db.reference(f'bot_users/{user_id}/balance')
-    return ref.get() or 0
+    balance = ref.get()
+    
+    if balance is None:
+        ref.set(DEFAULT_BALANCE)  # تعيين الرصيد الافتراضي عند أول استدعاء
+        return DEFAULT_BALANCE
+    
+    return balance
 
 def deduct_user_points(user_id, points):
     ref = db.reference(f'bot_users/{user_id}/balance')
-    balance = ref.get() or 0  # ✅ جلب الرصيد الحالي، إذا كان غير موجود فالقيمة الافتراضية 0
+    balance = ref.get()
+
+    if balance is None:
+        balance = DEFAULT_BALANCE  # تعيين الرصيد الافتراضي للمستخدم الجديد
+        ref.set(balance)
 
     if balance >= points:
         new_balance = balance - points
-        ref.set(new_balance)  # ✅ تحديث الرصيد الجديد
-        return new_balance  # ✅ إرجاع الرصيد الجديد بدلاً من `True`
+        ref.set(new_balance)
+        return new_balance  # إرجاع الرصيد الجديد بعد الخصم
     
-    return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد   
+    return -1  # إرجاع -1 عند عدم كفاية الرصيد
 
 async def set_expert_status(user_id, status):
     """ تحديث حالة الاستشارة في Firebase """

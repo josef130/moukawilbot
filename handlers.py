@@ -134,8 +134,9 @@ async def handle_admin_response(update: Update, context: ContextTypes.DEFAULT_TY
 
 async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
+    new_balance = deduct_user_points(user_id, CONSULTATION_COST)
 
-    # الحصول على الرصيد مع تحديد قيمة افتراضية
+    # تأكد من تعيين الرصيد الافتراضي قبل الخصم
     user_balance = get_user_balance(user_id)
     if user_balance is None:
         user_balance = DEFAULT_BALANCE
@@ -146,7 +147,7 @@ async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ انتهت نقاطك للاستشارة. سيتم إنهاء الجلسة تلقائيًا.")
         await end_consultation(update, context)
         return
-
+    
     active_consultations = context.bot_data.get("active_consultations", {})
     def has_media(message):
         media_fields = ['photo', 'audio', 'voice', 'document', 'video', 'video_note', 'animation', 'sticker']
