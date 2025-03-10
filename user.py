@@ -37,7 +37,7 @@ async def get_balance(update: Update, context: CallbackContext):
     await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة")
 
 # لوحة الحساب الشخصي
-async def show_account_dashboard(update: Update, context: CallbackContext):
+async def show_account_dashboard(update: Update, context: CallbackContext, from_callback=False):
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
     balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
@@ -51,7 +51,12 @@ async def show_account_dashboard(update: Update, context: CallbackContext):
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
 
-    await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة\n\nاختر أحد الخيارات:", reply_markup=reply_markup)
+    message_text = f"رصيدك الحالي: {balance} نقطة\n\nاختر أحد الخيارات:"
+    
+    if from_callback:
+        await update.callback_query.message.edit_text(message_text, reply_markup=reply_markup)
+    else:
+        await update.message.reply_text(message_text, reply_markup=reply_markup)
 
 # عرض سجل العمليات
 async def view_history(update: Update, context: CallbackContext):
@@ -118,10 +123,13 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
         [InlineKeyboardButton("📲 BaridiMob", callback_data="select_method_baridimob")],
         [InlineKeyboardButton("🅿️ PayPal", callback_data="select_method_paypal")],
         [InlineKeyboardButton("₿ Binance", callback_data="select_method_crypto")],
-        [InlineKeyboardButton("❌ إلغاء", callback_data="cancel")]
+        [InlineKeyboardButton("🔙 رجوع", callback_data="back_to_dashboard")]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
         await query.edit_message_text("🔹 اختر طريقة الدفع:", reply_markup=reply_markup)
+
+    elif query.data == "back_to_dashboard":
+        await show_account_dashboard(update, context, from_callback=True)  # العودة إلى القائمة الرئيسية
 
     elif query.data == "voucher_recharge":
         await query.edit_message_text("🎟️ من فضلك , أدخل كود القسيمة:")
