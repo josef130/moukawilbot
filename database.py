@@ -5,6 +5,7 @@ import firebase_admin
 from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
+from config import DEFAULT_BALANCE
 
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -113,6 +114,7 @@ def save_stats():
         'section_usage': section_usage
     })
 
+<<<<<<< HEAD
 from config import DEFAULT_BALANCE  # ✅ استيراد DEFAULT_BALANCE
 
 from config import DEFAULT_BALANCE, ANSWER_COST, CONSULTATION_COST
@@ -143,6 +145,32 @@ def deduct_points(user_id, deduction_type="answer"):
         return new_balance  # ✅ إرجاع الرصيد الجديد
     
     return -1  # ❌ إرجاع `-1` عند عدم كفاية الرصيد
+=======
+def get_user_balance(user_id):
+    ref = db.reference(f'bot_users/{user_id}/balance')
+    balance = ref.get()
+    
+    if balance is None:
+        ref.set(DEFAULT_BALANCE)  # تعيين الرصيد الافتراضي عند أول استدعاء
+        return DEFAULT_BALANCE
+    
+    return balance
+
+def deduct_user_points(user_id, points):
+    ref = db.reference(f'bot_users/{user_id}/balance')
+    balance = ref.get()
+
+    if balance is None:
+        balance = DEFAULT_BALANCE  # تعيين الرصيد الافتراضي للمستخدم الجديد
+        ref.set(balance)
+
+    if balance >= points:
+        new_balance = balance - points
+        ref.set(new_balance)
+        return new_balance  # إرجاع الرصيد الجديد بعد الخصم
+    
+    return -1  # إرجاع -1 عند عدم كفاية الرصيد
+>>>>>>> b9ba3d11d215add626546fe75a78b5b19ce51225
 
 async def set_expert_status(user_id, status):
     """ تحديث حالة الاستشارة في Firebase """
