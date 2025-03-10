@@ -18,7 +18,6 @@ active_consultations = {}  # {user_id: admin_id}
 total_answers = 0
 open_ai_answers_count = 0
 
-
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_user(update)
     user_name = update.message.from_user.first_name
