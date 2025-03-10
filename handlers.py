@@ -9,7 +9,7 @@ from user import deduct_points, show_account_dashboard  # استيراد وظا�
 from voucher import redeem_voucher  # استيراد دالة قسيمة الشراء
 from user import handle_message  # استيراد وظيفة معالجة الرسائل
 from firebase_admin import db  # استيراد مرجع قاعدة البيانات
-from config import CONSULTATION_COST, ADMIN_ID
+from config import CONSULTATION_COST, ADMIN_ID, DEFAULT_BALANCE
 from database import get_user_balance, deduct_user_points,set_expert_status, get_expert_status
 
 active_consultations = {}  # {user_id: admin_id}
@@ -134,11 +134,19 @@ async def handle_admin_response(update: Update, context: ContextTypes.DEFAULT_TY
 
 async def consultation_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
+
+    # الحصول على الرصيد مع تحديد قيمة افتراضية
+    user_balance = get_user_balance(user_id)
+    if user_balance is None:
+        user_balance = DEFAULT_BALANCE
+
     new_balance = deduct_user_points(user_id, CONSULTATION_COST)
+
     if new_balance < 0:
         await update.message.reply_text("❌ انتهت نقاطك للاستشارة. سيتم إنهاء الجلسة تلقائيًا.")
         await end_consultation(update, context)
         return
+
     active_consultations = context.bot_data.get("active_consultations", {})
     def has_media(message):
         media_fields = ['photo', 'audio', 'voice', 'document', 'video', 'video_note', 'animation', 'sticker']
