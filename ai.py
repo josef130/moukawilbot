@@ -107,6 +107,7 @@ async def get_ai_response(update, context, message):
         logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
         await update.message.reply_text("❌ حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
 
+
 async def display_ai_answer(update, context, answer, sources, image_urls, video_urls):
     """يعرض الإجابة + الأزرار التفاعلية"""
 
