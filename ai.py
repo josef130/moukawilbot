@@ -9,7 +9,7 @@ from config import ADMIN_ID  # ✅ إصلاح الخطأ بإضافة هذا ا�
 import logging
 from datetime import datetime
 
-openai.api_key = OPENAI_API_KEY
+client = openai.OpenAI(api_key=OPENAI_API_KEY)
 
 # ✅ استخدام `context.bot_data` بدلاً من الاستيراد المباشر
 def is_user_in_consultation(context, user_id):
@@ -74,13 +74,14 @@ async def get_ai_response(update, context, message):
     prompt_messages.append({"role": "user", "content": f"السؤال الجديد فقط: {message}"})
 
     try:
-        response = openai.ChatCompletion.create(
+        response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=prompt_messages,
             max_tokens=500,
             temperature=0.7
         )
-        ai_answer = response.choices[0].message['content'].strip()
+        ai_answer = response.choices[0].message.content.strip()
+
 
         # ✅ منع إرسال نفس الإجابة مرتين متتاليتين
         if last_answer == ai_answer:
