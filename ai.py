@@ -4,7 +4,7 @@ from database import fetch_all_sections_from_firebase, deduct_points
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
-from database import log_question_ai, fetch_all_sections_from_firebase, log_question_ai
+from database import log_question_ai, fetch_all_sections_from_firebase
 from config import ADMIN_ID  # ✅ إصلاح الخطأ بإضافة هذا السطر
 import logging
 from datetime import datetime
@@ -35,7 +35,7 @@ async def get_ai_response(update, context, message):
     logging.info(f"🤖 AI is processing message from user {user_id}: {message}")
 
     # 🔹 تسجيل السؤال في Firebase
-    log_question_ai(message)
+    log_question_ai(user_id, message)
 
     # 🔹 التحقق مما إذا كان نفس السؤال قد تم إرساله من قبل
     last_question = context.user_data.get("last_question")

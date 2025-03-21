@@ -5,6 +5,10 @@ import firebase_admin
 from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
+from datetime import datetime, timezone, timedelta  
+
+# تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
+LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
 cred = credentials.Certificate('serviceAccountKey.json')
 firebase_admin.initialize_app(cred, {
@@ -74,28 +78,31 @@ def fetch_all_sections_from_firebase():
                         })
     return result_data
 
-def log_question_ai(question):
+def log_question_ai(user_id, question):
     ref = db.reference('logged_questions_ai')
+    ref_users = db.reference('logged_questions_user')
 
-    # استخدام دالة normalize_text لتنظيف السؤال قبل حفظه
-    normalized_question = normalize_text(question)
-
-    # استبدال الأسطر الجديدة بـ "_"
-    normalized_question = normalized_question.replace("\n", " _ ")
-
-    # إزالة الرموز غير المدعومة في Firebase
+    normalized_question = normalize_text(question).replace("\n", " _ ")
     normalized_question = re.sub(r'[.#$[\]/]', '', normalized_question)  
-
-    # تجنب استخدام مفتاح فارغ
     if not normalized_question.strip("_ "):
         normalized_question = "unknown_question"
 
-    # استرجاع البيانات الخاصة بالسؤال أو إنشاءها إذا لم تكن موجودة
     question_data = ref.child(normalized_question).get() or {'count': 0}
     question_data['count'] += 1
-
-    # حفظ البيانات المعدلة
     ref.child(normalized_question).set(question_data)
+
+    user_ref = ref_users.child(str(user_id))
+    logged_questions_user = user_ref.get() or {"questions": []}
+
+    # 🔹 تخزين التوقيت المحلي بدلًا من UTC
+    local_time = datetime.now(LOCAL_TIMEZONE).isoformat()
+
+    logged_questions_user["questions"].append({
+        "question": normalized_question,
+        "timestamp": local_time
+    })
+
+    user_ref.set(logged_questions_user)
 
 def increment_answer_count(is_ai=False):
     global total_answers, open_ai_answers_count
