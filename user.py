@@ -157,51 +157,51 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
 
 # طلب اسم المستخدم وعدد النقاط
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if context.user_data.get("waiting_for_username"):
-        username = update.message.text
-        context.user_data["receiver_username"] = username
-        context.user_data["waiting_for_username"] = False
+    if context.user_data.get("waiting_for_receiver"):
+        receiver_input = update.message.text.strip()
+        context.user_data["waiting_for_receiver"] = False
+
+        # 🔹 التحقق مما إذا كان المدخل رقمًا (ID) أم نصًا (Username)
+        if receiver_input.isdigit():
+            context.user_data["receiver_id"] = receiver_input
+        else:
+            context.user_data["receiver_username"] = receiver_input.lower()
+
         context.user_data["waiting_for_points"] = True
         context.user_data["failed_attempts"] = 0  # إعادة تعيين عدد المحاولات الخاطئة
-        try:
-            await update.message.reply_text(f"🔹 أدخل عدد النقاط التي تريد إرسالها إلى {username}:")
-        except (BadRequest, Forbidden) as e:
-            await update.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
-        return
+        await update.message.reply_text(f"🔹 أدخل عدد النقاط التي تريد إرسالها إلى {receiver_input}:")
+        return  # 🛑 منع أي معالجة أخرى للرسالة
 
     elif context.user_data.get("waiting_for_points"):
         try:
             points = int(update.message.text)
             if points <= 0:
                 raise ValueError("عدد النقاط يجب أن يكون أكبر من الصفر.")
-            
+
             context.user_data["points_to_transfer"] = points
             context.user_data["waiting_for_points"] = False
             context.user_data["failed_attempts"] = 0  # إعادة تعيين عدد المحاولات الخاطئة
 
             # تأكيد عملية التحويل
+            receiver = context.user_data.get("receiver_username", context.user_data.get("receiver_id"))
             keyboard = [
                 [InlineKeyboardButton("✅ تأكيد", callback_data="confirm_transfer")],
                 [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_transfer")]
             ]
             reply_markup = InlineKeyboardMarkup(keyboard)
-            try:
-                await update.message.reply_text(f"🔹 هل أنت متأكد من أنك تريد إرسال {points} نقطة إلى {context.user_data['receiver_username']}؟", reply_markup=reply_markup)
-            except (BadRequest, Forbidden) as e:
-                await update.message.reply_text("❌ لا يمكن إرسال الرسالة إلى المستخدم. يرجى التأكد من أن المستخدم قد بدأ محادثة مع البوت.")
+            await update.message.reply_text(f"🔹 هل أنت متأكد من أنك تريد إرسال {points} نقطة إلى {receiver}؟", reply_markup=reply_markup)
         except ValueError:
-            # زيادة عدد المحاولات الخاطئة
             context.user_data["failed_attempts"] = context.user_data.get("failed_attempts", 0) + 1
             if context.user_data["failed_attempts"] >= 3:
-                await update.message.reply_text("❌ لقد تجاوزت الحد المسموح به من المحاولات الخاطئة. سيتم العودة إلى وضع البحث بالذكاء الاصطناعي.")
-                context.user_data.clear()  # إعادة تعيين حالة المستخدم
-                # هنا يمكنك إضافة الكود اللازم للعودة إلى وضع البحث بالذكاء الاصطناعي
+                await update.message.reply_text("❌ لقد تجاوزت الحد المسموح به من المحاولات الخاطئة. سيتم إلغاء العملية.")
+                context.user_data.clear()
             else:
-                await update.message.reply_text(f"❌ الإدخال غير صالح. لديك {3 - context.user_data['failed_attempts']} محاولات متبقية. الرجاء إدخال عدد صحيح موجب للنقاط.")
-        return
+                await update.message.reply_text(f"❌ الإدخال غير صالح. لديك {3 - context.user_data['failed_attempts']} محاولات متبقية.")
+        return  # 🛑 منع أي معالجة أخرى للرسالة
 
-    # إذا لم يكن المستخدم في وضع انتظار، يتم تجاهل الرسالة هنا
-    # لأن handle_question في main.py سيتعامل معها
+    # إذا لم يكن المستخدم في وضع تحويل النقاط، يتم تمرير الرسالة إلى الذكاء الاصطناعي
+    from handlers import handle_question
+    await handle_question(update, context)
 
 # تأكيد عملية التحويل
 async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -210,80 +210,68 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     user_id = update.effective_user.id
     sender_username = update.effective_user.username
-    receiver_username = context.user_data.get("receiver_username").lower()
+    receiver_id = context.user_data.get("receiver_id")
+    receiver_username = context.user_data.get("receiver_username")
     points_to_transfer = context.user_data.get("points_to_transfer")
 
-    if not receiver_username or not points_to_transfer:
-        await query.edit_message_text("❌ بيانات التحويل غير مكتملة. يرجى المحاولة مرة أخرى.")
-        return
-
-    if sender_username == receiver_username:
-        await query.edit_message_text("❌ لا يمكنك تحويل النقاط إلى نفسك.")
-        return
-
-    # 🔹 جلب جميع المستخدمين من Firebase
-    all_users = db.reference('bot_users').get()
-    receiver_id = None
-
-    # 🔹 البحث عن المستخدم عبر username أو user_id
-    for uid, user_data in all_users.items():
-        if 'username' in user_data and user_data['username'].lower() == receiver_username:
-            receiver_id = uid
-            break
+    if not receiver_id:
+        # 🔹 البحث عن المستخدم باستخدام اسم المستخدم إذا لم يتم إدخال ID
+        all_users = db.reference('bot_users').get()
+        for uid, user_data in all_users.items():
+            if 'username' in user_data and user_data['username'].lower() == receiver_username:
+                receiver_id = uid
+                break
 
     if not receiver_id:
         await query.edit_message_text("❌ المستخدم الذي تحاول التحويل له غير موجود أو ليس لديه اسم مستخدم.")
         return
 
-    # 🔹 التحقق من رصيد المرسل والمستقبل
-    receiver_balance_ref = db.reference(f'bot_users/{receiver_id}/balance')
-    receiver_balance = receiver_balance_ref.get()
-
-    if receiver_balance is None:
-        receiver_balance = DEFAULT_BALANCE  # إذا لم يكن لديه رصيد، يُعطى الرصيد الافتراضي
-
-    sender_balance_ref = db.reference(f'bot_users/{user_id}/balance')
-    sender_balance = sender_balance_ref.get()
-
-    if sender_balance is None:
-        await query.edit_message_text("❌ خطأ في جلب بيانات الرصيد. يرجى المحاولة لاحقًا.")
+    if sender_username and sender_username.lower() == receiver_username:
+        await query.edit_message_text("❌ لا يمكنك تحويل النقاط إلى نفسك.")
         return
 
+    # 🔹 التحقق من الرصيد وإجراء التحويل
+    sender_balance_ref = db.reference(f'bot_users/{user_id}/balance')
+    receiver_balance_ref = db.reference(f'bot_users/{receiver_id}/balance')
+
+    sender_balance = sender_balance_ref.get() or DEFAULT_BALANCE
+    receiver_balance = receiver_balance_ref.get() or DEFAULT_BALANCE
+
     if sender_balance < points_to_transfer:
-        await query.edit_message_text(f"❌ رصيدك غير كافٍ. رصيدك الحالي: {sender_balance} نقطة.")
+        await query.edit_message_text(f"❌ رصيدك غير كافٍ. لديك فقط {sender_balance} نقطة.")
         return
 
     # 🔹 تنفيذ التحويل
     try:
         sender_balance_ref.set(sender_balance - points_to_transfer)
-        receiver_balance_ref.set(receiver_balance + points_to_transfer)  # إصلاح الحساب
+        receiver_balance_ref.set(receiver_balance + points_to_transfer)
 
-        # 🔹 تسجيل العملية في سجل المرسل
+        # 🔹 تسجيل العملية في سجل المرسل والمستلم
+        timestamp = datetime.datetime.now().isoformat()
         sender_history_ref = db.reference(f'bot_users/{user_id}/history')
+        receiver_history_ref = db.reference(f'bot_users/{receiver_id}/history')
+
         sender_history_ref.push({
-            'date': datetime.datetime.now().isoformat(),
+            'date': timestamp,
             'type': 'تحويل نقاط',
             'points': -points_to_transfer,
-            'description': f'تم إرسال {points_to_transfer} نقطة إلى {receiver_username}'
+            'description': f'تم إرسال {points_to_transfer} نقطة إلى {receiver_username or receiver_id}'
         })
-
-        # 🔹 تسجيل العملية في سجل المستقبل
-        receiver_history_ref = db.reference(f'bot_users/{receiver_id}/history')
         receiver_history_ref.push({
-            'date': datetime.datetime.now().isoformat(),
+            'date': timestamp,
             'type': 'استلام نقاط',
             'points': points_to_transfer,
             'description': f'تم استلام {points_to_transfer} نقطة من {sender_username}'
         })
 
         # 🔹 إعلام المرسل بنجاح العملية
-        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username} بنجاح.")
+        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username or receiver_id} بنجاح!")
 
         # 🔹 محاولة إرسال رسالة إلى المستقبل
         try:
             await context.bot.send_message(chat_id=receiver_id, text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}.")
         except (BadRequest, Forbidden):
-            await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username}، ولكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره.")
+            await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username or receiver_id}، ولكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره.")
 
     except Exception as e:
         await query.edit_message_text(f"❌ حدث خطأ أثناء تنفيذ التحويل: {str(e)}")
