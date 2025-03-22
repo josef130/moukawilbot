@@ -51,7 +51,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     load_stats()
 
     # التحقق من تحويل النقاط أو إدخال قسيمة
-    if context.user_data.get("waiting_for_username") or context.user_data.get("waiting_for_points"):
+    if any(key in context.user_data for key in ["waiting_for_username", "waiting_for_points", "waiting_for_receiver"]):
         await handle_message(update, context)
         return
     
