@@ -62,7 +62,7 @@ async def get_ai_response(update, context, message):
     # 🔹 تحضير طلب الذكاء الاصطناعي
     today_date = datetime.today().strftime('%Y-%m-%d')
     prompt_messages = [
-        {"role": "system", "content": "أجب فقط عن السؤال الجديد دون تكرار الأجوبة السابقة."},
+        {"role": "system", "content": specialized_prompt},
         {"role": "system", "content": f"تاريخ اليوم هو {today_date}. استخدمه عند الحاجة للإجابة على الأسئلة."},
         {"role": "system", "content": f"المعلومات المتوفرة للإجابة:\n\n{firebase_context}"},
     ]
