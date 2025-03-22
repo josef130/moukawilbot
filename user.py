@@ -265,14 +265,21 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         })
 
         # 🔹 إعلام المرسل بنجاح العملية
-        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username or receiver_id} بنجاح!")
+        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى @{receiver_username} بنجاح!" if receiver_username else f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_id} بنجاح!")
 
         # 🔹 محاولة إرسال رسالة إلى المستقبل
         try:
-            await context.bot.send_message(chat_id=receiver_id, text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}.")
+            await context.bot.send_message(
+                chat_id=receiver_id, 
+                text=f"🎉 لقد استلمت {points_to_transfer} نقطة من @{sender_username}."
+                if sender_username else f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}."
+            )
         except (BadRequest, Forbidden):
-            await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_username or receiver_id}، ولكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره.")
-
+            await query.edit_message_text(
+                f"✅ تم إرسال {points_to_transfer} نقطة إلى @{receiver_username}، ولكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره."
+                if receiver_username else f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_id}، ولكن المستخدم لم يتمكن من استلام الرسالة لأنه لم يبدأ محادثة مع البوت أو قام بحظره."
+            )
+            
     except Exception as e:
         await query.edit_message_text(f"❌ حدث خطأ أثناء تنفيذ التحويل: {str(e)}")
 
