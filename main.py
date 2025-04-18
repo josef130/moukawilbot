@@ -6,8 +6,16 @@ from config import TELEGRAM_TOKEN
 import asyncio
 from notification import start_scheduler
 from user import start_scheduler
+import sentry_sdk
 
 notification_task = None
+
+sentry_sdk.init(
+    dsn="https://35af3c344be822e0ab3f9e4afbf02f29@o4509173789753344.ingest.us.sentry.io/4509174214688768",
+    # Add data like request headers and IP for users,
+    # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
+    send_default_pii=True,
+)
 
 async def start_services(application):
     global notification_task

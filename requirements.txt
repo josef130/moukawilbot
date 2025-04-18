@@ -3,4 +3,6 @@ python-telegram-bot==20.5
 requests==2.31.0
 openai>=1.0.0
 pytz
+sentry-sdk
+
 
