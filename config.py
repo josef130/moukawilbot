@@ -52,6 +52,16 @@ domain_name_mapping = {
     "domain7": "Services culturels, de communication et d’audiovisuel"
 }
 
+domain_name_translation = {
+    "domain1": {"ar": "الاستشارات والخبرة والتكوين", "fr": "Conseil, Expertise et formation"},
+    "domain2": {"ar": "الخدمات الرقمية والأنشطة ذات الصلة", "fr": "Services numériques et activités connexes"},
+    "domain3": {"ar": "الخدمات الشخصية", "fr": "Services à la personne"},
+    "domain4": {"ar": "الخدمات المنزلية", "fr": "Prestations à domicile"},
+    "domain5": {"ar": "خدمات الترفيه والتسلية", "fr": "Services de loisirs et de récréation"},
+    "domain6": {"ar": "خدمات الشركات", "fr": "Services aux entreprises"},
+    "domain7": {"ar": "الخدمات الثقافية والاتصال والسمعي البصري", "fr": "Services culturels, de communication et d’audiovisuel"}
+}
+
 total_answers = 0
 open_ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}

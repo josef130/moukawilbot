@@ -28,12 +28,12 @@ async def get_ai_response(update, context, message):
         await suggest_main_activity(update, context)
         return
     
-    if re.search(r"\b\d{5}\b", message) or "ما رأيك في" in message or "هل أختار" in message:
+    if re.search(r'\b\d{5,6}\b', message) or "ما رأيك في" in message or "هل أختار" in message:
         from deepseek_ai import evaluate_specific_activity
         result = await evaluate_specific_activity(message, context)
         await update.message.reply_text(result)
         return
-
+    
     new_balance = deduct_points(user_id, deduction_type="answer")
     if new_balance < 0:
         await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")

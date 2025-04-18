@@ -4,8 +4,13 @@ from firebase_admin import db
 import logging
 from config import domain_name_mapping
 import re
+from config import domain_name_translation
 
 client = OpenAI(api_key=OPENAI_API_KEY)
+
+def detect_language(text: str) -> str:
+    arabic_letters = re.findall(r'[\u0600-\u06FF]', text)
+    return "ar" if len(arabic_letters) > 3 else "fr"
 
 async def detect_domain_from_question(question: str) -> str:
     prompt = (
@@ -49,7 +54,6 @@ def fetch_all_activities_in_domain(domain_key):
     domain_activities = all_activities[domain_key]
     results = []
 
-    # ✅ إذا كانت dict (مفاتيح رقمية كنصوص)
     if isinstance(domain_activities, dict):
         for activity in domain_activities.values():
             if isinstance(activity, dict) and 'activite' in activity and 'code' in activity:
@@ -57,7 +61,6 @@ def fetch_all_activities_in_domain(domain_key):
                 code = activity['code']
                 results.append(f"- {label} (الكود: {code})")
 
-    # ✅ إذا كانت قائمة
     elif isinstance(domain_activities, list):
         for activity in domain_activities:
             if isinstance(activity, dict) and 'activite' in activity and 'code' in activity:
@@ -66,7 +69,6 @@ def fetch_all_activities_in_domain(domain_key):
                 results.append(f"- {label} (الكود: {code})")
 
     return results
-
 
 async def get_activity_info_from_deepseek(message, context):
     # التحقق هل سبق تحديد المجال
@@ -252,12 +254,52 @@ async def suggest_main_activity(update, context):
         await update.message.reply_text("❌ حدث خطأ أثناء اقتراح النشاط الرئيسي.")
 
 async def evaluate_specific_activity(message: str, context) -> str:
-    from config import domain_name_mapping
     ref = db.reference("activities")
     all_activities = ref.get()
 
-    code_match = re.findall(r'\b\d{5}\b', message)
-    text_match = message.lower()
+    lang = detect_language(message)
+    code_match = re.findall(r'\b\d{5,6}\b', message)
+    text_match = message.lower().strip()
+
+    if code_match:
+        raw_code = code_match[0].strip()
+        code = raw_code.zfill(6)
+        domain_prefix = code[:2]
+        domain_key = f"domain{int(domain_prefix)}"
+        domain_name = domain_name_translation.get(domain_key, {}).get(lang, domain_name_mapping.get(domain_key, domain_key))
+        print(f"🔍 تم استخراج الكود: {code}، سيتم البحث في المجال: {domain_key} ({domain_name})")
+
+        domain_activities = all_activities.get(domain_key, {})
+        for activity in domain_activities.values():
+            activity_code = activity.get("code", "").replace(" ", "").strip().zfill(6)
+            if activity_code == code:
+                label = activity["activite"]
+                prompt = (
+                    f"النشاط: {label} (الكود: {code})\n"
+                    f"ينتمي إلى المجال: {domain_name}\n"
+                    f"هل يصلح هذا النشاط كنشاط رئيسي للمقاول الذاتي؟ وما هي وظيفته؟ أجب بإيجاز."
+                )
+
+                try:
+                    response = client.chat.completions.create(
+                        model="gpt-4o-mini",
+                        messages=[
+                            {"role": "system", "content": "أنت خبير في تحليل النشاطات للمقاول الذاتي."},
+                            {"role": "user", "content": prompt}
+                        ],
+                        max_tokens=300,
+                        temperature=0.4
+                    )
+                    return response.choices[0].message.content.strip()
+                except Exception as e:
+                    print("❌ خطأ أثناء تحليل النشاط بالكود:", e)
+                    return "❌ حدث خطأ أثناء تحليل النشاط بالكود."
+
+        if lang == "ar":
+            return f"❌ لم أتمكن من العثور على النشاط بالكود {code} في المجال {domain_name}."
+        else:
+            return f"❌ L'activité avec le code {code} est introuvable dans le domaine {domain_name}."
+
 
     results = []
     for domain_key, domain_data in all_activities.items():
@@ -265,34 +307,13 @@ async def evaluate_specific_activity(message: str, context) -> str:
             for act in domain_data.values():
                 label = act.get("activite", "").lower()
                 code = act.get("code", "")
-                if (code in code_match) or (any(word in label for word in text_match.split())):
-                    results.append((domain_key, act))
+                if text_match in label:
+                    results.append(f"- {act['activite']} (الكود: {code})")
 
-    if not results:
-        return "❌ لم أتمكن من تحديد النشاط الذي تسأل عنه."
+    if results:
+        return "\n".join(results[:5])
 
-    domain, activity = results[0]
-    label = activity['activite']
-    code = activity['code']
-
-    prompt = (
-        f"النشاط: {label} (الكود: {code})\n"
-        f"هل يصلح هذا النشاط كنشاط رئيسي للمقاول الذاتي؟ ولماذا؟ أجب بإيجاز ووضوح."
-    )
-
-    try:
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "أنت خبير في تحليل مدى ملاءمة النشاطات للمقاول الذاتي."},
-                {"role": "user", "content": prompt}
-            ],
-            max_tokens=300,
-            temperature=0.4
-        )
-        return response.choices[0].message.content.strip()
-    except Exception as e:
-        print("❌ خطأ أثناء تحليل النشاط المحدد:", e)
-        return "❌ حدث خطأ أثناء تحليل النشاط المحدد."
-
-
+    if detect_language(message) == "ar":
+        return "❌ لم أتمكن من العثور على النشاط الذي تسأل عنه."
+    else:
+        return "❌ Je n'ai pas pu trouver l'activité demandée."
