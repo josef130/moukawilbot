@@ -40,6 +40,17 @@ category_mapping = {
     'category11': 'اتصل بنا'
 }
 
+# المجالات المتاحة للأنشطة
+domain_name_mapping = {
+    "domain1": "Conseil, Expertise et formation",
+    "domain2": "Services numériques et activités connexes",
+    "domain3": "Services à la personne",
+    "domain4": "Prestations à domicile",
+    "domain5": "Services de loisirs et de récréation",
+    "domain6": "Services aux entreprises",
+    "domain7": "Services culturels, de communication et d’audiovisuel"
+}
+
 total_answers = 0
 open_ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}

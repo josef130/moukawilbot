@@ -1,6 +1,6 @@
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, CallbackQueryHandler
 from telegram import BotCommand
-from handlers import start, help_command, stats, handle_question, button, handle_admin_response, consultation_chat, request_consultation, end_consultation, expert
+from handlers import start, end, help_command, stats, handle_question, button, handle_admin_response, consultation_chat, request_consultation, end_consultation, expert
 from user import add_user_commands
 from config import TELEGRAM_TOKEN
 import asyncio
@@ -15,6 +15,7 @@ async def start_services(application):
         notification_task = asyncio.create_task(start_scheduler())
     commands = [
         BotCommand("start", "🚀 بدء استخدام البوت"),
+        BotCommand("end", "🛑 إنهاء الدردشة"),
         BotCommand("balance", "💰 عرض رصيدك الحالي"),
         BotCommand("dashboard", "📊 عرض لوحة التحكم"),
         BotCommand("expert", "🧑‍💼 استشارة خبير")
@@ -25,6 +26,7 @@ def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     
     application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("end", end))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
 

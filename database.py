@@ -163,3 +163,80 @@ async def get_expert_status(user_id):
     if status is None:
         return "false"
     return status
+
+def fetch_activity_from_firebase(activity_name, max_results=5, domain=None):
+    ref = db.reference('activities')
+    all_activities = ref.get()
+
+    if not all_activities:
+        return "❌ لا توجد بيانات متاحة عن النشاطات في الوقت الحالي."
+
+    related_activities = []
+    activity_name_lower = activity_name.lower().strip()
+
+    for domain_key, activities_dict in all_activities.items():
+        if domain and domain_key != domain:
+            continue  # ✅ التقيّد بالمجال المطلوب فقط
+
+        if isinstance(activities_dict, dict):
+            for activity in activities_dict.values():
+                if isinstance(activity, dict) and 'activite' in activity:
+                    activite_text = activity['activite'].lower()
+
+                    # 🔍 تطابق جزئي أو تام بدون كلمات دلالية يدوية
+                    if activity_name_lower in activite_text or any(word in activite_text for word in activity_name_lower.split()):
+                        related_activities.append((1, activity))
+
+    if related_activities:
+        # لا نحتاج إلى ترتيب لأن كل العناصر لها نفس الدرجة (1)
+        top_matches = related_activities[:max_results]
+        result_text = "\n".join(
+            [f"- {act['activite']} (الكود: {act['code']})" for _, act in top_matches]
+        )
+
+        more_note = "\n\nهل تريد رؤية المزيد من النشاطات؟ أجب بـ (نعم) لعرض المزيد." if len(related_activities) > max_results else ""
+        return f"🔎 الأنشطة الأقرب لما تبحث عنه:\n{result_text}{more_note}"
+
+    return "❌ لم أجد نشاطًا مطابقًا لهذا الاسم في قاعدة البيانات."
+
+
+def fetch_more_activities(activity_name, skip=5, limit=5, domain=None):
+    ref = db.reference('activities')
+    all_activities = ref.get()
+    if not all_activities:
+        return "❌ لا توجد بيانات متاحة عن النشاطات في الوقت الحالي."
+
+    related_activities = []
+    activity_name_lower = activity_name.lower().strip()
+
+    for domain_key, activities_dict in all_activities.items():
+        if domain and domain_key != domain:
+            continue  # ⬆️ البحث فقط في المجال المخزن مسبقًا
+
+        if isinstance(activities_dict, dict):
+            for activity in activities_dict.values():
+                if isinstance(activity, dict) and 'activite' in activity:
+                    activite_text = activity['activite'].lower()
+
+                    # ✔️ تطابق بسيط بواسطة كلمات السؤال
+                    if activity_name_lower in activite_text or any(word in activite_text for word in activity_name_lower.split()):
+                        related_activities.append((1, activity))
+
+    more_matches = related_activities[skip:skip + limit]
+
+    if more_matches:
+        return "\n".join(
+            [f"- {act['activite']} (الكود: {act['code']})" for _, act in more_matches]
+        )
+
+    return "✅ تم عرض جميع النشاطات المتطابقة مسبقًا."
+
+
+# ❗️ لضمان الاحتفاظ بالمجال:
+# - عند السؤال الأول، خزّن:
+#   context.user_data["last_domain"] = domain
+# - عند طلب المزيد يجب استعمال domain من context.user_data.get("last_domain")
+# - لا تمسح context.user_data["last_domain"] إلا عند ورود سؤال جديد تمامًا
+
+
+

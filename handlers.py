@@ -19,9 +19,22 @@ total_answers = 0
 open_ai_answers_count = 0
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_name = update.effective_user.first_name
+
+    # 🧼 إنهاء الجلسة القديمة
+    context.user_data.clear()
+
+    # 🧠 بدء جلسة جديدة
+    context.user_data['ai_session'] = True
+    context.user_data['ai_conversation'] = []
+
     await log_user(update)
-    user_name = update.message.from_user.first_name
     await update.message.reply_text(f"السلام عليكم {user_name}, كيف يمكنني مساعدتك اليوم؟")
+
+async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data['ai_session'] = False
+    context.user_data['ai_conversation'] = []
+    await update.message.reply_text("إذا احتجت لأسئلة أخرى، لا تتردد في العودة 🚀،  ربي يوفقك 😊.")
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("أرسل سؤالك، وسأبحث لك عن الإجابة.")
@@ -44,11 +57,31 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.message.from_user.id
+
+    # ✅ حذف الرسالة السابقة التي تحتوي على الأزرار إن وجدت
+    if "last_message_id" in context.user_data:
+        try:
+            await context.bot.delete_message(chat_id=update.effective_chat.id, message_id=context.user_data["last_message_id"])
+            del context.user_data["last_message_id"]
+        except Exception as e:
+            print(f"⚠️ لم يتم حذف الرسالة القديمة: {e}")
+
     if user_id in context.bot_data.get("active_consultations", {}):
         return
     
     # تحميل الإحصائيات قبل تنفيذ أي عمليات
     load_stats()
+
+    # إضافة في بداية الدالة
+    if update.message.text.strip().lower() in ["نعم", "yes", "أجل", "زيد", "عرض المزيد"]:
+        from deepseek_ai import fetch_more_activities
+        if context.user_data.get("last_question_type") == "activity_search":
+            last_question = context.user_data.get("last_activity_question")
+            skip = context.user_data.get("activity_skip", 5)
+            more_results = fetch_more_activities(last_question, skip=skip, limit=5)
+            context.user_data["activity_skip"] = skip + 5
+            await update.message.reply_text(more_results)
+            return
 
     # التحقق من تحويل النقاط أو إدخال قسيمة
     if any(key in context.user_data for key in ["waiting_for_username", "waiting_for_points", "waiting_for_receiver"]):
@@ -308,10 +341,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception:
             pass
         context.user_data["sources_shown"] = True
-        new_question_button = InlineKeyboardButton("🔄 سؤال آخر", callback_data='new_ai_question')
-        end_button = InlineKeyboardButton("🚫 انتهى", callback_data='end_ai_session')
-        reply_markup = InlineKeyboardMarkup([[end_button, new_question_button]])
-        await query.edit_message_reply_markup(reply_markup=reply_markup)
     elif query.data == 'new_ai_question':
         context.user_data['ai_session'] = True
         context.user_data['ai_conversation'] = []
