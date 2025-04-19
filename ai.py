@@ -13,6 +13,16 @@ import re
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
 
+# ✅ كود منع تكرار الاجابة من البوت
+def is_duplicate_response(context, current_question, current_response):
+    last_question = context.user_data.get("last_question")
+    last_response = context.user_data.get("last_ai_response")
+    return (
+        last_question == current_question and
+        last_response == current_response and
+        context.user_data.get("last_question_type") != "activity_search"
+    )
+
 # ✅ استخدام `context.bot_data` بدلاً من الاستيراد المباشر
 def is_user_in_consultation(context, user_id):
     return context.bot_data.get("active_consultations", {}).get(user_id) is not None
@@ -133,6 +143,10 @@ async def get_ai_response(update, context, message):
 
         ai_answer = response.choices[0].message.content.strip()
 
+        # ✅ منع تكرار نفس الرد على نفس السؤال
+        if is_duplicate_response(context, message, ai_answer):
+            return
+
         if "USE_DEEPSEEK" in ai_answer.upper():
             context.user_data["last_question_type"] = "activity_search"
             ai_answer = await get_activity_info_from_deepseek(message, context)
@@ -145,6 +159,7 @@ async def get_ai_response(update, context, message):
                 prompt_messages.append({"role": "system", "content": deepseek_context})
 
 
+        # ✅ يمكن حذفه لأننا وضعنا كود التكرار
         if last_answer == ai_answer:
             return
 
