@@ -73,7 +73,7 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     load_stats()
 
     # إضافة في بداية الدالة
-    if update.message.text.strip().lower() in ["نعم", "yes", "أجل", "زيد", "عرض المزيد"]:
+    if update.message and update.message.text and update.message.text.strip().lower() in ["نعم", "yes", "أجل", "زيد", "عرض المزيد"]:
         from deepseek_ai import fetch_more_activities
         if context.user_data.get("last_question_type") == "activity_search":
             last_question = context.user_data.get("last_activity_question")
