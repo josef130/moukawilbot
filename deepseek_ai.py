@@ -1,4 +1,4 @@
-from openai import OpenAI
+import openai
 from config import OPENAI_API_KEY
 from firebase_admin import db
 import logging
@@ -6,7 +6,7 @@ from config import domain_name_mapping
 import re
 from config import domain_name_translation
 
-client = OpenAI(api_key=OPENAI_API_KEY)
+client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
 
 def detect_language(text: str) -> str:
     arabic_letters = re.findall(r'[\u0600-\u06FF]', text)
@@ -27,7 +27,7 @@ async def detect_domain_from_question(question: str) -> str:
     )
 
     try:
-        response = client.chat.completions.create(
+        response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": "أنت مساعد دقيق متخصص في تصنيف الأسئلة حسب مجالات النشاط"},
@@ -117,7 +117,7 @@ async def get_activity_info_from_deepseek(message, context):
         )
 
         try:
-            response = client.chat.completions.create(
+            response = await client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[
                     {"role": "system", "content": "أنت خبير في تحليل معاني الأسئلة وربطها بالنشاطات المقترحة للمقاول الذاتي."},
@@ -182,7 +182,7 @@ async def handle_more_activity_request(update, context):
     )
 
     try:
-        response = client.chat.completions.create(
+        response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": "أنت خبير في تحليل الأسئلة وربطها بالنشاطات المقترحة للمقاول الذاتي."},
@@ -237,7 +237,7 @@ async def suggest_main_activity(update, context):
     )
 
     try:
-        response = client.chat.completions.create(
+        response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": "أنت خبير في اختيار النشاط الرئيسي الأنسب بناءً على النشاطات المقترحة."},
@@ -281,7 +281,7 @@ async def evaluate_specific_activity(message: str, context) -> str:
                 )
 
                 try:
-                    response = client.chat.completions.create(
+                    response = await client.chat.completions.create(
                         model="gpt-4o-mini",
                         messages=[
                             {"role": "system", "content": "أنت خبير في تحليل النشاطات للمقاول الذاتي."},
