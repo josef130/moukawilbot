@@ -12,7 +12,6 @@ PAYMENT_TIMEOUT_HOURS = 24  # المدة الزمنية قبل إلغاء الط
 CONSULTATION_COST = 50  # تكلفة كل رسالة أثناء الاستشارة
 ANSWER_COST = 10
 
-
 # طرق الدفع المتاحة
 PAYMENT_METHODS = {
     "baridimob": "📲 بريدي موب",
