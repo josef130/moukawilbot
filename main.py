@@ -10,7 +10,6 @@ import sentry_sdk
 from config import SENTRY_DSN
 from dotenv import load_dotenv
 
-
 notification_task = None
 
 load_dotenv()
