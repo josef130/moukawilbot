@@ -4,10 +4,4 @@ requests==2.31.0
 openai>=1.0.0
 pytz
 sentry-sdk
-<<<<<<< HEAD
 python-dotenv
-
-
-=======
-python-dotenv
->>>>>>> 0ff5dee1581cf4be39081732856d9eefad69ddba
