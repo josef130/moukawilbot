@@ -12,7 +12,6 @@ import os
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
-<<<<<<< HEAD
 # تحميل المتغيرات من ملف .env
 
 
@@ -40,23 +39,6 @@ cred = credentials.Certificate({
 firebase_admin.initialize_app(cred, {
     'databaseURL': database_url
 })
-=======
-# تحميل متغيرات البيئة
-load_dotenv()
-
-# تهيئة Firebase عبر الملف أو متغير البيئة
-if os.path.exists('serviceAccountKey.json'):  # إذا كان الملف موجودًا
-    cred = credentials.Certificate('serviceAccountKey.json')
-else:  # إذا لم يكن الملف موجودًا، استخدم متغير البيئة
-    service_account_info = json.loads(os.environ['SERVICE_ACCOUNT_KEY'])
-    cred = credentials.Certificate(service_account_info)
-
-# تهيئة Firebase
-if not firebase_admin._apps:  # للتأكد من عدم تكرار التهيئة
-    firebase_admin.initialize_app(cred, {
-        'databaseURL': os.environ['DATABASE_URL']  # قاعدة البيانات URL
-    })
->>>>>>> 179d466a0271cf6c6d06a2e895205eaa060393a2
 
 # عدادات الإحصائيات
 total_answers = 0
