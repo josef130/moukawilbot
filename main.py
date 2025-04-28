@@ -8,8 +8,11 @@ from notification import start_scheduler
 from user import start_scheduler
 import sentry_sdk
 from config import SENTRY_DSN
+from dotenv import load_dotenv
 
 notification_task = None
+
+load_dotenv()
 
 sentry_sdk.init(
     dsn=SENTRY_DSN,
