@@ -7,6 +7,7 @@ from utils import normalize_text  # تأكد من استيراد دالة تطب
 import re
 from datetime import datetime, timezone, timedelta  
 import os
+import json
 
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
