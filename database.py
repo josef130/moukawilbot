@@ -13,7 +13,16 @@ import json
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
 # Load service account key from environment variable
-service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
+service_account_key = os.getenv('SERVICE_ACCOUNT_KEY')
+
+if not service_account_key:
+    raise ValueError("SERVICE_ACCOUNT_KEY is not set or is empty")
+
+# Try loading the key into a dictionary
+try:
+    service_account_info = json.loads(service_account_key)
+except json.JSONDecodeError as e:
+    raise ValueError("Failed to parse SERVICE_ACCOUNT_KEY as JSON: " + str(e))
 
 # Initialize Firebase Admin SDK with the service account
 cred = credentials.Certificate(service_account_info)
