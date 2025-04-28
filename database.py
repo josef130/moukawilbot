@@ -6,14 +6,26 @@ from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
 from datetime import datetime, timezone, timedelta  
+from dotenv import load_dotenv
 
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
-cred = credentials.Certificate('serviceAccountKey.json')
-firebase_admin.initialize_app(cred, {
-    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
-})
+# تحميل متغيرات البيئة
+load_dotenv()
+
+# تهيئة Firebase عبر الملف أو متغير البيئة
+if os.path.exists('serviceAccountKey.json'):  # إذا كان الملف موجودًا
+    cred = credentials.Certificate('serviceAccountKey.json')
+else:  # إذا لم يكن الملف موجودًا، استخدم متغير البيئة
+    service_account_info = json.loads(os.environ['SERVICE_ACCOUNT_KEY'])
+    cred = credentials.Certificate(service_account_info)
+
+# تهيئة Firebase
+if not firebase_admin._apps:  # للتأكد من عدم تكرار التهيئة
+    firebase_admin.initialize_app(cred, {
+        'databaseURL': os.environ['DATABASE_URL']  # قاعدة البيانات URL
+    })
 
 # عدادات الإحصائيات
 total_answers = 0
