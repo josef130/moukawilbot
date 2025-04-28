@@ -6,12 +6,19 @@ from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
 from datetime import datetime, timezone, timedelta  
+<<<<<<< HEAD
 import os
 from dotenv import load_dotenv
+=======
+from dotenv import load_dotenv
+import os
+
+>>>>>>> 0ff5dee1581cf4be39081732856d9eefad69ddba
 
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
+<<<<<<< HEAD
 # تحميل القيم من ملف .env
 load_dotenv()
 
@@ -33,6 +40,34 @@ cred = credentials.Certificate(service_account)
 
 firebase_admin.initialize_app(cred, {
     'databaseURL': os.getenv("DATABASE_URL")
+=======
+# تحميل المتغيرات من ملف .env
+
+
+# استخراج القيم من البيئة
+private_key = os.getenv("FIREBASE_PRIVATE_KEY")
+client_email = os.getenv("FIREBASE_CLIENT_EMAIL")
+project_id = os.getenv("FIREBASE_PROJECT_ID")
+database_url = os.getenv("FIREBASE_DATABASE_URL")
+
+# إعداد بيانات الاعتماد
+cred = credentials.Certificate({
+    "type": "service_account",
+    "project_id": project_id,
+    "private_key_id": "your-private-key-id",  # يمكنك أخذ هذه البيانات من المتغير
+    "private_key": private_key,
+    "client_email": client_email,
+    "client_id": "your-client-id",  # نفس الأمر هنا
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+    "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+    "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk-3uuwy%40moukawil-bot-4279f.iam.gserviceaccount.com"
+})
+
+# تهيئة تطبيق Firebase
+firebase_admin.initialize_app(cred, {
+    'databaseURL': database_url
+>>>>>>> 0ff5dee1581cf4be39081732856d9eefad69ddba
 })
 
 # عدادات الإحصائيات
