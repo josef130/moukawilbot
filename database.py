@@ -16,7 +16,9 @@ LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقي
 load_dotenv()
 
 private_key = os.getenv("PRIVATE_KEY")
+print(os.getenv("PRIVATE_KEY"))  # التأكد من أن PRIVATE_KEY يتم تحميله
 if private_key is None:
+    print(os.getenv("PRIVATE_KEY"))  # التأكد من أن PRIVATE_KEY يتم تحميله
     raise ValueError("PRIVATE_KEY not found in environment variables")
 
 service_account = {
