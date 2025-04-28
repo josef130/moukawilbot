@@ -31,7 +31,7 @@ except json.JSONDecodeError as e:
 # استخدام الحساب للتوثيق مع Firebase
 cred = credentials.Certificate(service_account_info)
 firebase_admin.initialize_app(cred, {
-    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
+    'databaseURL': os.getenv("DATABASE_URL")
 })
 
 # عدادات الإحصائيات
