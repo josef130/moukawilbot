@@ -15,11 +15,15 @@ LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقي
 # تحميل القيم من ملف .env
 load_dotenv()
 
+private_key = os.getenv("PRIVATE_KEY")
+if private_key is None:
+    raise ValueError("PRIVATE_KEY not found in environment variables")
+
 service_account = {
     "type": os.getenv("TYPE"),
     "project_id": os.getenv("PROJECT_ID"),
     "private_key_id": os.getenv("PRIVATE_KEY_ID"),
-    "private_key": os.getenv("PRIVATE_KEY").replace("\\n", "\n"),
+    "private_key": private_key.replace("\\n", "\n"),
     "client_email": os.getenv("CLIENT_EMAIL"),
     "client_id": os.getenv("CLIENT_ID"),
     "auth_uri": os.getenv("AUTH_URI"),
