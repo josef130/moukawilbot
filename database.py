@@ -12,26 +12,13 @@ import json
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
-# تحميل قيمة المتغير من البيئة
-service_account_key = os.getenv('SERVICE_ACCOUNT_KEY')
+# Load service account key from environment variable
+service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
 
-# تحقق من أن المتغير ليس فارغًا
-if not service_account_key:
-    raise ValueError("SERVICE_ACCOUNT_KEY is not set or is empty")
-
-# طباعة جزء من القيمة للتأكد من أنها تم تحميلها بشكل صحيح
-print("Loaded SERVICE_ACCOUNT_KEY (first 100 characters): ", service_account_key[:100])
-
-# محاولة تحميل الـ JSON من المتغير
-try:
-    service_account_info = json.loads(service_account_key)
-except json.JSONDecodeError as e:
-    raise ValueError("Failed to parse SERVICE_ACCOUNT_KEY as JSON: " + str(e))
-
-# استخدام الحساب للتوثيق مع Firebase
+# Initialize Firebase Admin SDK with the service account
 cred = credentials.Certificate(service_account_info)
 firebase_admin.initialize_app(cred, {
-    'databaseURL': os.getenv("DATABASE_URL")
+    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
 })
 
 # عدادات الإحصائيات
