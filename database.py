@@ -1,5 +1,6 @@
 from config import total_answers, open_ai_answers_count, section_usage  # أضف section_usage هنا
 from config import category_mapping
+from config import SERVICE_ACCOUNT_CONFIG, DATABASE_URL
 from telegram import Update  # أضف هذا السطر
 import firebase_admin
 from firebase_admin import credentials, db
@@ -10,9 +11,9 @@ from datetime import datetime, timezone, timedelta
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
-cred = credentials.Certificate('serviceAccountKey.json')
+cred = credentials.Certificate(SERVICE_ACCOUNT_CONFIG)
 firebase_admin.initialize_app(cred, {
-    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
+    'databaseURL': DATABASE_URL
 })
 
 # عدادات الإحصائيات
