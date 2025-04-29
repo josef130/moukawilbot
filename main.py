@@ -8,11 +8,18 @@ from notification import start_scheduler
 from user import start_scheduler
 import sentry_sdk
 from config import SENTRY_DSN
-from dotenv import load_dotenv
+import requests
 
 notification_task = None
 
-load_dotenv()
+def delete_webhook():
+    try:
+        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/deleteWebhook"
+        response = requests.get(url)
+        result = response.json()
+        print("Webhook deleted:", result)
+    except Exception as e:
+        print("Error deleting webhook:", e)
 
 sentry_sdk.init(
     dsn=SENTRY_DSN,
@@ -35,6 +42,7 @@ async def start_services(application):
     await application.bot.set_my_commands(commands)
 
 def main():
+    delete_webhook()  # ⬅️ حذف الـ Webhook دائماً أولاً
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     
     application.add_handler(CommandHandler("start", start))
