@@ -1,19 +1,24 @@
 from config import total_answers, open_ai_answers_count, section_usage  # أضف section_usage هنا
 from config import category_mapping
-from config import SERVICE_ACCOUNT_CONFIG, DATABASE_URL
 from telegram import Update  # أضف هذا السطر
 import firebase_admin
 from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
 from datetime import datetime, timezone, timedelta  
+import os
+import json
 
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
-cred = credentials.Certificate(SERVICE_ACCOUNT_CONFIG)
+# Load service account key from environment variable
+service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
+
+# Initialize Firebase Admin SDK with the service account
+cred = credentials.Certificate(service_account_info)
 firebase_admin.initialize_app(cred, {
-    'databaseURL': DATABASE_URL
+    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
 })
 
 # عدادات الإحصائيات
