@@ -48,6 +48,7 @@ I40kJVZjdtj3amJdujF7PYMebq4wmciAzPiL9Ovpd7u+XIxQ35UGGQ1qIWGr5bkv
     "universe_domain": "googleapis.com"
 }
 
+
 DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
 ADMIN_ID = 6642423029  # معرف الأدمن
 PAYMENT_TIMEOUT_HOURS = 24  # المدة الزمنية قبل إلغاء الطلبات غير المدفوعة (بالساعات)
