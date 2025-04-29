@@ -12,6 +12,7 @@ import requests
 
 notification_task = None
 
+# خذف الهوك لجميع السيرفيرات الأخرى
 def delete_webhook():
     try:
         url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/deleteWebhook"
