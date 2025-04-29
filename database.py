@@ -1,5 +1,6 @@
 from config import total_answers, open_ai_answers_count, section_usage  # أضف section_usage هنا
 from config import category_mapping
+from config import SERVICE_ACCOUNT_KEY, DATABASE_URL
 from telegram import Update  # أضف هذا السطر
 import firebase_admin
 from firebase_admin import credentials, db
@@ -18,7 +19,7 @@ service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
 # Initialize Firebase Admin SDK with the service account
 cred = credentials.Certificate(service_account_info)
 firebase_admin.initialize_app(cred, {
-    'databaseURL': 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
+    'databaseURL': DATABASE_URL
 })
 
 # عدادات الإحصائيات

@@ -7,7 +7,7 @@ OPENAI_API_KEY = "sk-proj-jhOJrG5z8jjSut5z2InwRqpat_tB2hXeUvxJ495bY-31qTfaDROHLJ
 SENTRY_DSN = "https://35af3c344be822e0ab3f9e4afbf02f29@o4509173789753344.ingest.us.sentry.io/4509174214688768"
 DATABASE_URL = 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
 
-SERVICE_ACCOUNT_CONFIG = {
+SERVICE_ACCOUNT_KEY = {
     "type": "service_account",
     "project_id": "moukawil-bot-4279f",
     "private_key_id": "37e97da0df7bde13ca6623ff037c03296c1abf07",
@@ -47,7 +47,6 @@ I40kJVZjdtj3amJdujF7PYMebq4wmciAzPiL9Ovpd7u+XIxQ35UGGQ1qIWGr5bkv
     "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk-3uuwy%40moukawil-bot-4279f.iam.gserviceaccount.com",
     "universe_domain": "googleapis.com"
 }
-
 
 DEFAULT_BALANCE = 100  # الرصيد الافتراضي لكل مستخدم جديد
 ADMIN_ID = 6642423029  # معرف الأدمن
