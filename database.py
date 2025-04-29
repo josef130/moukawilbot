@@ -14,10 +14,11 @@ import json
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
 # Load service account key from environment variable
-service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
+# service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
 
 # Initialize Firebase Admin SDK with the service account
-cred = credentials.Certificate(service_account_info)
+# cred = credentials.Certificate(service_account_info)
+cred = credentials.Certificate(SERVICE_ACCOUNT_KEY)
 firebase_admin.initialize_app(cred, {
     'databaseURL': DATABASE_URL
 })
