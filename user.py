@@ -239,19 +239,14 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     receiver_username = context.user_data.get("receiver_username")
     points_to_transfer = context.user_data.get("points_to_transfer")
 
-    if not receiver_id:
-        # 🔹 البحث عن المستخدم باستخدام اسم المستخدم إذا لم يتم إدخال ID
-        all_users = db.reference('bot_users').get()
-        for uid, user_data in all_users.items():
-            if 'username' in user_data and user_data['username'].lower() == receiver_username:
-                receiver_id = uid
-                break
+    # التحقق من أن المرسل لا يقوم بتحويل النقاط إلى نفسه
+    if sender_username in [None, "unknown"]:  # إذا لم يكن للمستخدم اسم مستخدم أو كان "unknown"
+        sender_username = str(user_id)  # نستخدم الـ ID بدلاً من اسم المستخدم في هذه الحالة
 
-    if not receiver_id:
-        await query.edit_message_text("❌ المستخدم الذي تحاول التحويل له غير موجود أو ليس لديه اسم مستخدم.")
-        return
+    if receiver_username in [None, "unknown"]:  # إذا لم يكن للمستقبل اسم مستخدم أو كان "unknown"
+        receiver_username = str(receiver_id)  # نستخدم الـ ID بدلاً من اسم المستخدم في هذه الحالة
 
-    if sender_username and sender_username.lower() == receiver_username:
+    if sender_username.lower() == receiver_username.lower():  # مقارنة بالـ username أو الـ ID
         await query.edit_message_text("❌ لا يمكنك تحويل النقاط إلى نفسك.")
         return
 
@@ -290,17 +285,13 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         })
 
         # 🔹 إعلام المرسل بنجاح العملية
-        if receiver_username == "unknown" or receiver_username is None:
-            receiver_display = f"{receiver_id}"  # إذا لم يكن للمستقبل يوزرنايم، نعرض الأيدي
-        else:
-            receiver_display = f"@{receiver_username}"
+        receiver_display = f"@{receiver_username}" if receiver_username != "unknown" else f"{receiver_id}"
 
         await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_display} بنجاح!")
 
         # 🔹 محاولة إرسال رسالة إلى المستقبل
         try:
-            # إذا كان المرسل له اسم مستخدم
-            sender_display = f"@{sender_username}" if sender_username else f"<a href='tg://user?id={user_id}'>حساب المرسل</a>"
+            sender_display = f"@{sender_username}" if sender_username != "unknown" else f"<a href='tg://user?id={user_id}'>حساب المرسل</a>"
             await context.bot.send_message(
                 chat_id=receiver_id, 
                 text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_display}.",
