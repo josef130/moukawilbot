@@ -5,6 +5,7 @@ import logging
 from config import domain_name_mapping
 import re
 from config import domain_name_translation
+import unicodedata
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
 
@@ -253,6 +254,11 @@ async def suggest_main_activity(update, context):
         logging.error(f"⚠ خطأ أثناء تحليل النشاط الرئيسي: {e}")
         await update.message.reply_text("❌ حدث خطأ أثناء اقتراح النشاط الرئيسي.")
 
+def clean_code(value: str) -> str:
+    """تنظيف الكود من أي محارف غير مرئية أو رموز Unicode غريبة"""
+    value = unicodedata.normalize('NFKD', value)
+    return ''.join(c for c in value if c.isdigit()).zfill(6)
+
 async def evaluate_specific_activity(message: str, context) -> str:
     ref = db.reference("activities")
     all_activities = ref.get()
@@ -263,17 +269,35 @@ async def evaluate_specific_activity(message: str, context) -> str:
 
     if code_match:
         raw_code = code_match[0].strip()
-        code = raw_code.zfill(6)
+        code = clean_code(raw_code)
         domain_prefix = code[:2]
         domain_key = f"domain{int(domain_prefix)}"
         domain_name = domain_name_translation.get(domain_key, {}).get(lang, domain_name_mapping.get(domain_key, domain_key))
         print(f"🔍 تم استخراج الكود: {code}، سيتم البحث في المجال: {domain_key} ({domain_name})")
 
         domain_activities = all_activities.get(domain_key, {})
-        for activity in domain_activities.values():
-            activity_code = activity.get("code", "").replace(" ", "").strip().zfill(6)
+
+        # ✅ دعم dict أو list
+        if isinstance(domain_activities, dict):
+            activities = domain_activities.values()
+        elif isinstance(domain_activities, list):
+            activities = domain_activities
+        else:
+            activities = []
+
+        for activity in activities:
+            if not isinstance(activity, dict):
+                continue  # ✅ تجاهل القيم غير الصالحة
+
+            activity_code_raw = activity.get("code", "")
+            activity_code = clean_code(activity_code_raw)
             if activity_code == code:
-                label = activity["activite"]
+                label = activity.get("activite", "")
+                if isinstance(label, list):
+                    label = " / ".join(label)
+                elif not isinstance(label, str):
+                    label = str(label)
+
                 prompt = (
                     f"النشاط: {label} (الكود: {code})\n"
                     f"ينتمي إلى المجال: {domain_name}\n"
@@ -292,7 +316,8 @@ async def evaluate_specific_activity(message: str, context) -> str:
                     )
                     return response.choices[0].message.content.strip()
                 except Exception as e:
-                    print("❌ خطأ أثناء تحليل النشاط بالكود:", e)
+                    import logging
+                    logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
                     return "❌ حدث خطأ أثناء تحليل النشاط بالكود."
 
         if lang == "ar":
@@ -300,20 +325,26 @@ async def evaluate_specific_activity(message: str, context) -> str:
         else:
             return f"❌ L'activité avec le code {code} est introuvable dans le domaine {domain_name}."
 
-
+    # 🔍 بحث بديل إذا لم يُعثر على كود
     results = []
     for domain_key, domain_data in all_activities.items():
         if isinstance(domain_data, dict):
-            for act in domain_data.values():
-                label = act.get("activite", "").lower()
-                code = act.get("code", "")
-                if text_match in label:
-                    results.append(f"- {act['activite']} (الكود: {code})")
+            activities = domain_data.values()
+        elif isinstance(domain_data, list):
+            activities = domain_data
+        else:
+            continue
+
+        for act in activities:
+            if not isinstance(act, dict):
+                continue  # ✅ تجاهل القيم غير الصالحة
+
+            label = act.get("activite", "").lower()
+            code = act.get("code", "")
+            if text_match in label:
+                results.append(f"- {act['activite']} (الكود: {code})")
 
     if results:
         return "\n".join(results[:5])
 
-    if detect_language(message) == "ar":
-        return "❌ لم أتمكن من العثور على النشاط الذي تسأل عنه."
-    else:
-        return "❌ Je n'ai pas pu trouver l'activité demandée."
+    return "❌ لم أتمكن من العثور على النشاط الذي تسأل عنه."

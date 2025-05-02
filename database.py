@@ -7,8 +7,6 @@ from firebase_admin import credentials, db
 from utils import normalize_text  # تأكد من استيراد دالة تطبيع النصوص
 import re
 from datetime import datetime, timezone, timedelta  
-import os
-import json
 
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
@@ -208,36 +206,22 @@ def fetch_activity_from_firebase(activity_name, max_results=5, domain=None):
     return "❌ لم أجد نشاطًا مطابقًا لهذا الاسم في قاعدة البيانات."
 
 
-def fetch_more_activities(activity_name, skip=5, limit=5, domain=None):
+def fetch_all_activities_flat(max_count=30):
+    """
+    تجلب قائمة مختصرة من النشاطات من جميع المجالات، بصيغة جاهزة للعرض داخل البرومبت.
+    """
     ref = db.reference('activities')
-    all_activities = ref.get()
-    if not all_activities:
-        return "❌ لا توجد بيانات متاحة عن النشاطات في الوقت الحالي."
+    all_data = ref.get()
+    results = []
+    for domain, activities in all_data.items():
+        if isinstance(activities, dict):
+            for item in activities.values():
+                if isinstance(item, dict) and 'activite' in item and 'code' in item:
+                    results.append(f"- {item['activite']} (الكود: {item['code']})")
+                    if len(results) >= max_count:
+                        return results
+    return results
 
-    related_activities = []
-    activity_name_lower = activity_name.lower().strip()
-
-    for domain_key, activities_dict in all_activities.items():
-        if domain and domain_key != domain:
-            continue  # ⬆️ البحث فقط في المجال المخزن مسبقًا
-
-        if isinstance(activities_dict, dict):
-            for activity in activities_dict.values():
-                if isinstance(activity, dict) and 'activite' in activity:
-                    activite_text = activity['activite'].lower()
-
-                    # ✔️ تطابق بسيط بواسطة كلمات السؤال
-                    if activity_name_lower in activite_text or any(word in activite_text for word in activity_name_lower.split()):
-                        related_activities.append((1, activity))
-
-    more_matches = related_activities[skip:skip + limit]
-
-    if more_matches:
-        return "\n".join(
-            [f"- {act['activite']} (الكود: {act['code']})" for _, act in more_matches]
-        )
-
-    return "✅ تم عرض جميع النشاطات المتطابقة مسبقًا."
 
 
 # ❗️ لضمان الاحتفاظ بالمجال:
@@ -245,6 +229,3 @@ def fetch_more_activities(activity_name, skip=5, limit=5, domain=None):
 #   context.user_data["last_domain"] = domain
 # - عند طلب المزيد يجب استعمال domain من context.user_data.get("last_domain")
 # - لا تمسح context.user_data["last_domain"] إلا عند ورود سؤال جديد تمامًا
-
-
-
