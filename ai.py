@@ -104,10 +104,15 @@ async def get_ai_response(update, context, message):
     context.user_data["last_question"] = message
 
 
+
+
+    # ✅ مرحلة النشاطات (بعد تخزين السؤال)
     all_activities = db.reference("activities").get()
     matches = find_activities_by_keywords(message, all_activities)
-    if matches and not re.search(r"\b\d{5,6}\b", message):  # فقط إن لم يكن كود
-      # 🧠 أعرض 3–5 نشاطات للاختيار من بينها
+
+    # 🟢 نستدعي النشاطات فقط لو السؤال واضح فيه كلمات النشاط
+    if matches and is_activity_explicit_question(message):
+      # استدعاء DeepSeek أو عرض الأنشطة
       activities_text = "\n".join(
         [f"- {a.get('activite', 'غير معروف')} (الكود: {a.get('code', 'XXXXXX')})" for a in matches]
       )
@@ -134,6 +139,8 @@ async def get_ai_response(update, context, message):
         return
       except Exception as e:
         logging.error(f"⚠️ فشل في عرض اقتراحات النشاطات: {e}")
+
+
 
       
     firebase_data = fetch_all_sections_from_firebase()
@@ -291,6 +298,12 @@ async def get_ai_response(update, context, message):
     except Exception as e:
         logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
         await update.message.reply_text("❌ حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
+
+def is_activity_explicit_question(message: str) -> bool:
+    """تحديد هل السؤال واضح أنه متعلق بالنشاطات"""
+    activity_keywords = ["نشاط", "code", "رمز", "الكود", "اختار", "اختيار", "النشاط الرئيسي", "مهنة", "وظيفة"]
+    normalized = message.strip().lower()
+    return any(word in normalized for word in activity_keywords)
 
 async def display_ai_answer(update, context, answer, sources, image_urls, video_urls):
     """يعرض الإجابة + المصادر إن وُجدت"""
