@@ -150,46 +150,73 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
 
     elif query.data == "transfer_points":
         await query.edit_message_text("🔹 أدخل اسم المستخدم الذي تريد الإرسال إليه:")
-        context.user_data["waiting_for_username"] = True  # تفعيل وضع انتظار اسم المستخدم
-
+        context.user_data["waiting_for_receiver"] = True  # ← ✅ هذا هو المفتاح الصحيح
+  
     elif query.data == "request_consultation":
         await request_consultation(update, context)    
 
 # طلب اسم المستخدم وعدد النقاط
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    user_text = update.message.text.strip()
+
     if context.user_data.get("waiting_for_receiver"):
-        receiver_input = update.message.text.strip()
-        context.user_data["waiting_for_receiver"] = False
+        receiver_input = user_text  # النص المدخل من المستخدم
+        
+        # إغلاق حالة waiting_for_receiver بعد إدخال اسم المستخدم أو ID
+        context.user_data["waiting_for_receiver"] = False  # إيقاف انتظار اسم المستخدم
 
-        # 🔹 التحقق مما إذا كان المدخل رقمًا (ID) أم نصًا (Username)
-        if receiver_input.isdigit():
+        # التحقق مما إذا كان المدخل رقمًا (ID) أم نصًا (Username)
+        all_users = db.reference('bot_users').get() or {}
+
+        if receiver_input.isdigit() and receiver_input in all_users:
+            # إذا كان ID موجودًا في Firebase
             context.user_data["receiver_id"] = receiver_input
+            receiver_username = all_users[receiver_input].get("username", "")
+            context.user_data["receiver_username"] = receiver_username
+        elif any(user.get("username", "").lower() == receiver_input.lower() for user in all_users.values()):
+            # إذا كان اسم المستخدم موجودًا
+            for uid, user in all_users.items():
+                if user.get("username", "").lower() == receiver_input.lower():
+                    context.user_data["receiver_id"] = uid
+                    context.user_data["receiver_username"] = receiver_input.lower()
+                    break
         else:
-            context.user_data["receiver_username"] = receiver_input.lower()
+            await update.message.reply_text("❌ لم أتمكن من العثور على هذا المستخدم. تأكد من صحة اسم المستخدم أو ID.")
+            context.user_data["waiting_for_receiver"] = True  # العودة لوضع الانتظار
+            return
 
-        context.user_data["waiting_for_points"] = True
-        context.user_data["failed_attempts"] = 0  # إعادة تعيين عدد المحاولات الخاطئة
-        await update.message.reply_text(f"🔹 أدخل عدد النقاط التي تريد إرسالها إلى {receiver_input}:")
-        return  # 🛑 منع أي معالجة أخرى للرسالة
+        # التحقق إذا كان receiver_username غير موجود أو "unknown"
+        receiver = context.user_data.get("receiver_username", receiver_input)
+        if receiver == "unknown" or not receiver:
+            # إذا كان الـ username هو "unknown" أو فارغ، نعرض الـ ID بدلاً منه
+            receiver = receiver_input
+
+        # إذا كان المدخل صالحًا، ننتقل إلى انتظار النقاط
+        await update.message.reply_text(f"🔹 أدخل عدد النقاط التي تريد إرسالها إلى {receiver}:")
+        context.user_data["waiting_for_points"] = True  # تفعيل وضع انتظار النقاط
+        return  # 🛑 لمنع أي معالجة أخرى للرسالة
 
     elif context.user_data.get("waiting_for_points"):
         try:
-            points = int(update.message.text)
+            points = int(user_text)
             if points <= 0:
                 raise ValueError("عدد النقاط يجب أن يكون أكبر من الصفر.")
 
             context.user_data["points_to_transfer"] = points
             context.user_data["waiting_for_points"] = False
-            context.user_data["failed_attempts"] = 0  # إعادة تعيين عدد المحاولات الخاطئة
+            context.user_data["failed_attempts"] = 0  # إعادة تعيين المحاولات الخاطئة
 
             # تأكيد عملية التحويل
             receiver = context.user_data.get("receiver_username", context.user_data.get("receiver_id"))
+            # تحقق مما إذا كان الـ receiver هو ID أو username
+            receiver_display = receiver if receiver != "unknown" else context.user_data.get("receiver_id", "unknown")
             keyboard = [
                 [InlineKeyboardButton("✅ تأكيد", callback_data="confirm_transfer")],
                 [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_transfer")]
             ]
             reply_markup = InlineKeyboardMarkup(keyboard)
-            await update.message.reply_text(f"🔹 هل أنت متأكد من أنك تريد إرسال {points} نقطة إلى {receiver}؟", reply_markup=reply_markup)
+            await update.message.reply_text(f"🔹 هل أنت متأكد من أنك تريد إرسال {points} نقطة إلى {receiver_display}؟", reply_markup=reply_markup)
         except ValueError:
             context.user_data["failed_attempts"] = context.user_data.get("failed_attempts", 0) + 1
             if context.user_data["failed_attempts"] >= 3:
@@ -199,17 +226,15 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await update.message.reply_text(f"❌ الإدخال غير صالح. لديك {3 - context.user_data['failed_attempts']} محاولات متبقية.")
         return  # 🛑 منع أي معالجة أخرى للرسالة
 
-    # إذا لم يكن المستخدم في وضع تحويل النقاط، يتم تمرير الرسالة إلى الذكاء الاصطناعي
     from handlers import handle_question
     await handle_question(update, context)
 
-# تأكيد عملية التحويل
 async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
     user_id = update.effective_user.id
-    sender_username = update.effective_user.username
+    sender_username = update.effective_user.username  # الحصول على اسم المستخدم
     receiver_id = context.user_data.get("receiver_id")
     receiver_username = context.user_data.get("receiver_username")
     points_to_transfer = context.user_data.get("points_to_transfer")
@@ -265,14 +290,21 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         })
 
         # 🔹 إعلام المرسل بنجاح العملية
-        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى @{receiver_username} بنجاح!" if receiver_username else f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_id} بنجاح!")
+        if receiver_username == "unknown" or receiver_username is None:
+            receiver_display = f"{receiver_id}"  # إذا لم يكن للمستقبل يوزرنايم، نعرض الأيدي
+        else:
+            receiver_display = f"@{receiver_username}"
+
+        await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_display} بنجاح!")
 
         # 🔹 محاولة إرسال رسالة إلى المستقبل
         try:
+            # إذا كان المرسل له اسم مستخدم
+            sender_display = f"@{sender_username}" if sender_username else f"<a href='tg://user?id={user_id}'>حساب المرسل</a>"
             await context.bot.send_message(
                 chat_id=receiver_id, 
-                text=f"🎉 لقد استلمت {points_to_transfer} نقطة من @{sender_username}."
-                if sender_username else f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_username}."
+                text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_display}.",
+                parse_mode="HTML"
             )
         except (BadRequest, Forbidden):
             await query.edit_message_text(
