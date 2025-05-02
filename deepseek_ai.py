@@ -94,7 +94,40 @@ async def get_activity_info_from_deepseek(message, context):
     if domain:
         activities = fetch_all_activities_in_domain(domain)
         if not activities:
+          # 🧠 إذا لم نجد أي نشاطات في المجال، نطلب من GPT ردًا ذكيًا
+          fallback_prompt = (
+            f"❌ لم أتمكن من العثور على نشاطات في المجال التالي:\n"
+            f"- {domain_name_mapping.get(domain, domain)}\n"
+            f"السؤال: {message}\n"
+            "هل يمكنك مساعدة المستخدم في اقتراح بدائل أو شرح حول هذا المجال؟"
+          )
+
+          try:
+            response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يساعد المستخدم في فهم مجالات الأنشطة واقتراح بدائل مناسبة."},
+                {"role": "user", "content": fallback_prompt}
+            ],
+            max_tokens=300,
+            temperature=0.5
+            )
+            fallback_answer = response.choices[0].message.content.strip()
+
+            # ⏺️ حفظ الإجابة fallback في history
+            context.user_data["activity_history"].append({
+            "question": message,
+            "domain": domain,
+            "result": fallback_answer
+            })
+            context.user_data["activity_history"] = context.user_data["activity_history"][-3:]
+
+            return fallback_answer
+
+          except Exception as e:
+            logging.error(f"⚠ فشل الرد الذكي الاحتياطي: {e}")
             return "❌ لا توجد نشاطات في هذا المجال حاليًا."
+    
 
         # ✅ استبعاد النشاطات التي ظهرت سابقًا
         shown_activities = set()
@@ -256,6 +289,7 @@ async def suggest_main_activity(update, context):
 
 def clean_code(value: str) -> str:
     """تنظيف الكود من أي محارف غير مرئية أو رموز Unicode غريبة"""
+    import unicodedata
     value = unicodedata.normalize('NFKD', value)
     return ''.join(c for c in value if c.isdigit()).zfill(6)
 
@@ -277,7 +311,6 @@ async def evaluate_specific_activity(message: str, context) -> str:
 
         domain_activities = all_activities.get(domain_key, {})
 
-        # ✅ دعم dict أو list
         if isinstance(domain_activities, dict):
             activities = domain_activities.values()
         elif isinstance(domain_activities, list):
@@ -287,7 +320,7 @@ async def evaluate_specific_activity(message: str, context) -> str:
 
         for activity in activities:
             if not isinstance(activity, dict):
-                continue  # ✅ تجاهل القيم غير الصالحة
+                continue
 
             activity_code_raw = activity.get("code", "")
             activity_code = clean_code(activity_code_raw)
@@ -314,18 +347,44 @@ async def evaluate_specific_activity(message: str, context) -> str:
                         max_tokens=300,
                         temperature=0.4
                     )
-                    return response.choices[0].message.content.strip()
+                    result = response.choices[0].message.content.strip()
+
+                    context.user_data.setdefault("activity_history", []).append({
+                        "question": message,
+                        "domain": domain_key,
+                        "result": result
+                    })
+                    context.user_data["activity_history"] = context.user_data["activity_history"][-3:]
+
+                    return result
                 except Exception as e:
-                    import logging
                     logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
                     return "❌ حدث خطأ أثناء تحليل النشاط بالكود."
 
-        if lang == "ar":
-            return f"❌ لم أتمكن من العثور على النشاط بالكود {code} في المجال {domain_name}."
-        else:
-            return f"❌ L'activité avec le code {code} est introuvable dans le domaine {domain_name}."
+        # ⛔ إذا لم يتم العثور على النشاط بالكود، استخدم GPT كخطة بديلة
+        fallback_prompt = (
+            f"🔍 الكود: {code}\n"
+            f"المجال المتوقع: {domain_name}\n"
+            f"السؤال: {message}\n"
+            "❌ لم يتم العثور على النشاط بالكود المطلوب. ساعد المستخدم على الفهم أو تقديم بدائل."
+        )
 
-    # 🔍 بحث بديل إذا لم يُعثر على كود
+        try:
+            response = await client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "أنت مساعد خبير في نشاطات المقاول الذاتي وتقديم حلول بديلة بذكاء."},
+                    {"role": "user", "content": fallback_prompt}
+                ],
+                max_tokens=300,
+                temperature=0.5
+            )
+            return response.choices[0].message.content.strip()
+        except Exception as e:
+            logging.error(f"⚠ فشل الرد الاحتياطي: {e}")
+            return f"❌ لم أتمكن من العثور على النشاط بالكود {code} في المجال {domain_name}."
+
+    # 🔍 بحث نصي بديل إذا لم يوجد كود واضح
     results = []
     for domain_key, domain_data in all_activities.items():
         if isinstance(domain_data, dict):
@@ -337,7 +396,7 @@ async def evaluate_specific_activity(message: str, context) -> str:
 
         for act in activities:
             if not isinstance(act, dict):
-                continue  # ✅ تجاهل القيم غير الصالحة
+                continue
 
             label = act.get("activite", "").lower()
             code = act.get("code", "")
@@ -345,6 +404,31 @@ async def evaluate_specific_activity(message: str, context) -> str:
                 results.append(f"- {act['activite']} (الكود: {code})")
 
     if results:
+        context.user_data.setdefault("activity_history", []).append({
+            "question": message,
+            "result": "\n".join(results[:5])
+        })
+        context.user_data["activity_history"] = context.user_data["activity_history"][-3:]
         return "\n".join(results[:5])
 
-    return "❌ لم أتمكن من العثور على النشاط الذي تسأل عنه."
+    # ❌ إذا لم يتم العثور على شيء أبدًا، استعن بـ GPT للرد الذكي
+    try:
+        fallback_prompt = (
+            f"❌ لم أتمكن من العثور على نشاط مطابق للسؤال التالي: {message}\n"
+            "هل يمكنك مساعدتي بإجابة عامة أو توجيهية حول هذا النوع من الأسئلة؟"
+        )
+        response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "أنت مساعد ذكي يقدم اقتراحات للمستخدم حتى لو لم تُوجد تطابقات مباشرة في قاعدة البيانات."},
+                {"role": "user", "content": fallback_prompt}
+            ],
+            max_tokens=250,
+            temperature=0.6
+        )
+        return response.choices[0].message.content.strip()
+    except Exception as e:
+        logging.error(f"⚠ فشل الرد الاحتياطي النهائي: {e}")
+        return "❌ لم أتمكن من العثور على النشاط الذي تسأل عنه."
+
+

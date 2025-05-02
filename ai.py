@@ -11,6 +11,8 @@ from datetime import datetime
 from config import domain_name_mapping
 import re
 from database import fetch_all_activities_flat
+from firebase_admin import db
+
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
 
@@ -52,6 +54,29 @@ def is_duplicate_response(context, current_question, current_response):
 def is_user_in_consultation(context, user_id):
     return context.bot_data.get("active_consultations", {}).get(user_id) is not None
 
+def find_activities_by_keywords(message: str, all_activities: dict, max_results=5) -> list:
+    import re
+
+    keywords = re.findall(r'\w{4,}', message.lower())  # كلمات بطول 4+ فقط
+    results = []
+
+    for domain_data in all_activities.values():
+        if isinstance(domain_data, dict):
+            for activity in domain_data.values():
+                if not isinstance(activity, dict):
+                    continue
+                label = activity.get("activite", "").lower()
+
+                # عدد الكلمات المطابقة
+                match_count = sum(1 for word in keywords if word in label)
+
+                if match_count >= len(keywords) / 2:  # 50% تطابق على الأقل
+                    results.append((match_count, activity))
+
+    # ترتيب حسب عدد الكلمات المطابقة
+    sorted_results = sorted(results, key=lambda x: -x[0])
+    return [r[1] for r in sorted_results[:max_results]]
+
 async def get_ai_response(update, context, message):
     from deepseek_ai import get_activity_info_from_deepseek, suggest_main_activity
     import logging
@@ -78,6 +103,39 @@ async def get_ai_response(update, context, message):
 
     context.user_data["last_question"] = message
 
+
+    all_activities = db.reference("activities").get()
+    matches = find_activities_by_keywords(message, all_activities)
+    if matches and not re.search(r"\b\d{5,6}\b", message):  # فقط إن لم يكن كود
+      # 🧠 أعرض 3–5 نشاطات للاختيار من بينها
+      activities_text = "\n".join(
+        [f"- {a.get('activite', 'غير معروف')} (الكود: {a.get('code', 'XXXXXX')})" for a in matches]
+      )
+
+      prompt = (
+        f"المستخدم يسأل: {message}\n"
+        f"إليك نشاطات مرشحة:\n{activities_text}\n"
+        "اختر أفضل نشاط رئيسي بناءً على السؤال واشرح السبب بإيجاز."
+      )
+
+      try:
+        response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "أنت خبير في اقتراح النشاطات المناسبة بناءً على السياق."},
+                {"role": "user", "content": prompt}
+            ],
+            max_tokens=400,
+            temperature=0.5
+        )
+        final_answer = response.choices[0].message.content.strip()
+        await update.message.reply_text(final_answer)
+        context.user_data["last_ai_response"] = final_answer
+        return
+      except Exception as e:
+        logging.error(f"⚠️ فشل في عرض اقتراحات النشاطات: {e}")
+
+      
     firebase_data = fetch_all_sections_from_firebase()
     activities_data = fetch_all_activities_flat()
 
