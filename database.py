@@ -66,11 +66,13 @@ def load_stats():
         section_usage = {key: 0 for key in category_mapping.keys()}
 
 def fetch_all_sections_from_firebase():
-    ref = db.reference('questions')
-    all_data = ref.get()
     result_data = []
-    if isinstance(all_data, dict):
-        for category, questions in all_data.items():
+
+    # 1. جلب الأسئلة العامة من questions
+    ref_questions = db.reference('questions')
+    all_questions = ref_questions.get()
+    if isinstance(all_questions, dict):
+        for category, questions in all_questions.items():
             if isinstance(questions, dict):
                 for key, value in questions.items():
                     if 'question' in value and 'answer' in value:
@@ -82,6 +84,26 @@ def fetch_all_sections_from_firebase():
                             "source_link": value.get('source_link', None),
                             "video_url": value.get('video_url', None)
                         })
+
+    # 2. جلب النشاطات من activities
+    ref_activities = db.reference('activities')
+    all_activities = ref_activities.get()
+    if isinstance(all_activities, dict):
+        for domain_key, activity_group in all_activities.items():
+            if isinstance(activity_group, dict):
+                for activity_id, activity in activity_group.items():
+                    code = activity.get("code")
+                    title = activity.get("activite")
+                    if code and title:
+                        result_data.append({
+                            "category": "نشاط اقتصادي",
+                            "question": f"ما هو نشاط {code}؟",
+                            "answer": title,
+                            "image_url": None,
+                            "source_link": None,
+                            "video_url": None
+                        })
+
     return result_data
 
 def log_question_ai(user_id, question):
