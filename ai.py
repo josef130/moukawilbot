@@ -94,7 +94,7 @@ async def get_ai_response(update, context, message):
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=prompt_messages,
-            max_tokens=500,
+            max_tokens=250,  # 500
             temperature=0.7,
             stream=False
         )
