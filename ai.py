@@ -5,10 +5,27 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from firebase_admin import db
+from config import ANSWER_COST, DAILY_GLOBAL_POINTS_LIMIT
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
+
+def get_today_key():
+    # تعويض الفارق الزمني (الجزائر UTC+1)
+    now_algeria = datetime.utcnow() + timedelta(hours=1)
+    return now_algeria.strftime('%Y-%m-%d')
+
+def get_total_points_today():
+    today_key = get_today_key()
+    ref = db.reference(f"global_usage/{today_key}")
+    return ref.get() or 0
+
+def increment_total_points_today(amount):
+    today_key = get_today_key()
+    ref = db.reference(f"global_usage/{today_key}")
+    current = ref.get() or 0
+    ref.set(current + amount)
 
 # ✅ استخدام `context.bot_data` بدلاً من الاستيراد المباشر
 def is_user_in_consultation(context, user_id):
@@ -41,12 +58,21 @@ async def get_ai_response(update, context, message):
     import logging
     from datetime import datetime
 
-    user_id = update.effective_user.id
+    # ✅ التحقق من الحد اليومي العام للنقاط
+    if DAILY_GLOBAL_POINTS_LIMIT is not None:
+        total_points_today = get_total_points_today()
+        if total_points_today + ANSWER_COST > DAILY_GLOBAL_POINTS_LIMIT:
+            await update.message.reply_text("❌ للأسف تم استهلاك الحد اليومي للأسئلة المجانية. يرجى المحاولة غدًا أو شحن الرصيد لطرح المزيد من الأسئلة بدون حدود.")
+            return
 
+    user_id = update.effective_user.id
     new_balance = deduct_points(user_id, deduction_type="answer")
     if new_balance < 0:
         await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
         return
+    
+    # ✅ ثالثًا: تسجيل النقاط في العداد العام
+    increment_total_points_today(ANSWER_COST)
 
     if is_user_in_consultation(context, user_id):
         return
