@@ -127,7 +127,7 @@ async def get_ai_response(update, context, message):
 
     except Exception as e:
         logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
-        await update.message.reply_text("❌ حدث خطأ أثناء البحث الذكي. حاول مرة أخرى.")
+        await update.message.reply_text("⚙️ نحن نقوم حالياً بصيانة الخدمة لتحسين الأداء. يرجى المحاولة مرة أخرى بعد قليل. شكرًا لتفهمك.")
 
 def is_activity_explicit_question(message: str) -> bool:
     """تحديد هل السؤال واضح أنه متعلق بالنشاطات"""
