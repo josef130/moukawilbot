@@ -109,12 +109,11 @@ async def get_ai_response(update, context, message):
         {"role": "system", "content": f"المعلومات المتوفرة:\n\n{firebase_context}"},
     ]
 
-    # أضف آخر 4 أسئلة فقط كسياق للمساعدة، دون إجابات
-    for old_msg in context.user_data.get("ai_conversation", [])[:-1]:
-        prompt_messages.append({"role": "user", "content": f"سياق سابق: {old_msg}"})
+    for msg in conversation_history:
+        prompt_messages.append(msg)  # 🔹 يضيف السؤال السابق + الجواب السابق
 
-    # أضف السؤال الحالي فقط بنص واضح
-    prompt_messages.append({"role": "user", "content": f"السؤال الحالي فقط: {message}"})
+    # أخر 6 تبادلات
+    prompt_messages.append({"role": "user", "content": message})
 
     try:
         response = await client.chat.completions.create(
@@ -129,16 +128,17 @@ async def get_ai_response(update, context, message):
         ai_answer = response.choices[0].message.content.strip()
 
         # تأكد من أنه ليس مكررًا من الإجابة السابقة
-        if ai_answer == context.user_data.get("last_ai_response"):
-            return
+        #if ai_answer == context.user_data.get("last_ai_response"):
+            #return
 
         # احفظ السؤال والإجابة بعد الحصول على الرد
         context.user_data["last_question"] = message
         context.user_data["last_ai_response"] = ai_answer
 
-        # تحديث المحادثة
-        conversation_history.append(message)
-        context.user_data["ai_conversation"] = context.user_data.get("ai_conversation", [])[-4:] + [message]
+        # ✅ حفظ الحوار كسؤال + جواب (بحد أقصى 6 رسائل = 3 تبادلات)
+        conversation_history.append({"role": "user", "content": message})
+        conversation_history.append({"role": "assistant", "content": ai_answer})
+        context.user_data["ai_conversation"] = conversation_history[-6:]  # آخر 3 أسئلة وأجوبة فقط
 
         # عرض الروابط والوسائط إن وجدت
         related_data = [
