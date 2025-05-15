@@ -122,7 +122,8 @@ async def get_ai_response(update, context, message):
             messages=prompt_messages,
             max_tokens=300,  # 500
             temperature=0.7,
-            stream=False
+            stream=False,
+            timeout=20  # ⏱️ مهلة قصوى بالثواني
         )
 
         ai_answer = response.choices[0].message.content.strip()

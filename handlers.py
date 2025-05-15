@@ -95,7 +95,11 @@ async def handle_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     message = update.message.text.strip()
-    loading_message = await update.message.reply_text("🤖 جاري الإجابة...")
+    try:
+        loading_message = await update.message.reply_text("🤖 جاري الإجابة...")
+    except Exception as e:
+        logging.warning(f"⚠️ فشل في إرسال رسالة التحميل: {e}")
+        loading_message = None
 
     # استدعاء الذكاء الاصطناعي
     await get_ai_response(update, context, message)
