@@ -53,7 +53,7 @@ ADMIN_ID = 6642423029  # معرف الأدمن
 PAYMENT_TIMEOUT_HOURS = 24  # المدة الزمنية قبل إلغاء الطلبات غير المدفوعة (بالساعات)
 CONSULTATION_COST = 50  # تكلفة كل رسالة أثناء الاستشارة
 ANSWER_COST = 10
-DAILY_GLOBAL_POINTS_LIMIT = 500  # ← عدد النقاط المستهلكة يوميا , None  # ← لإلغاء الحد تمامًا
+DAILY_GLOBAL_POINTS_LIMIT = 400  # ← عدد النقاط المستهلكة يوميا , None  # ← لإلغاء الحد تمامًا
 
 # طرق الدفع المتاحة
 PAYMENT_METHODS = {
