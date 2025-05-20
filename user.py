@@ -12,26 +12,41 @@ import time
 async def ensure_user_exists(user_id):
     user_ref = db.reference(f'bot_users/{user_id}')
     user_data = user_ref.get()
+    now = datetime.datetime.now()
+    today_str = now.strftime("%Y-%m-%d")
+    added_daily_points = False
 
     if not user_data:
         user_data = {
             'balance': DEFAULT_BALANCE,
             'notification_number': 0,  # عدد الإشعارات المرسلة اليوم
-            'last_notification_date': datetime.datetime.now().strftime("%Y-%m-%d")  # تاريخ آخر إشعار
+            'last_notification_date': today_str,  # تاريخ آخر إشعار
+            'last_daily_points_date': None
         }
         user_ref.set(user_data)
     else:
         if 'notification_number' not in user_data:
             user_ref.update({'notification_number': 0})
         if 'last_notification_date' not in user_data:
-            user_ref.update({'last_notification_date': datetime.datetime.now().strftime("%Y-%m-%d")})
-
-    return user_data
+            user_ref.update({'last_notification_date': today_str})
+        if 'last_daily_points_date' not in user_data:
+            user_data['last_daily_points_date'] = None
+            user_ref.update({'last_daily_points_date': None})
+        # منطق النقاط اليومية
+        balance = user_data.get('balance', DEFAULT_BALANCE)
+        last_daily = user_data.get('last_daily_points_date')
+        if balance == 0 and last_daily != today_str:
+            user_data['balance'] = 10
+            user_data['last_daily_points_date'] = today_str
+            user_ref.update({'balance': 10, 'last_daily_points_date': today_str})
+            added_daily_points = True
+    # أرجع البيانات مع فلاغ
+    return user_data, added_daily_points
 
 # استدعاء الرصيد
 async def get_balance(update: Update, context: CallbackContext):
     user_id = update.effective_user.id
-    user_data = await ensure_user_exists(user_id)
+    user_data, added_daily_points = await ensure_user_exists(user_id)
     balance = user_data.get('balance', DEFAULT_BALANCE)
     # تحقق من الاشتراك الشهري
     sub_validity = ''
@@ -43,12 +58,15 @@ async def get_balance(update: Update, context: CallbackContext):
         except Exception:
             sub_end_str = sub_end or '---'
         sub_validity = f"\nصلاحية الاشتراك الشهري: {sub_end_str}"
+    if added_daily_points:
+        await update.message.reply_text(
+            "🎁 تم منحك سؤالاً مجانياً اليوم (10 نقاط)!\n\nاستغل الفرصة وجرب الخدمة، وللاستفادة بدون حدود اشترك في الباقة الشهرية المميزة!\n\n🌟 اضغط على زر الاشتراك الشهري في لوحة التحكم.")
     await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة{sub_validity}")
 
 # لوحة الحساب الشخصي
 async def show_account_dashboard(update: Update, context: CallbackContext, from_callback=False):
     user_id = update.effective_user.id
-    user_data = await ensure_user_exists(user_id)
+    user_data, added_daily_points = await ensure_user_exists(user_id)
     balance = user_data.get('balance', DEFAULT_BALANCE)
     sub_type, sub_points_used = await ensure_user_subscription(user_id)
     sub_status = ''
@@ -72,6 +90,15 @@ async def show_account_dashboard(update: Update, context: CallbackContext, from_
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     message_text = f"رصيدك الحالي: {balance} نقطة{sub_validity}{sub_status}\n\nاختر أحد الخيارات:"
+    if added_daily_points:
+        if from_callback:
+            await update.callback_query.message.edit_text(
+                "🎁 تم منحك سؤالاً مجانياً اليوم (10 نقاط)!\n\nاستغل الفرصة وجرب الخدمة، وللاستفادة بدون حدود اشترك في الباقة الشهرية المميزة!\n\n🌟 اضغط على زر الاشتراك الشهري في لوحة التحكم.",
+                reply_markup=reply_markup)
+        else:
+            await update.message.reply_text(
+                "🎁 تم منحك سؤالاً مجانياً اليوم (10 نقاط)!\n\nاستغل الفرصة وجرب الخدمة، وللاستفادة بدون حدود اشترك في الباقة الشهرية المميزة!\n\n🌟 اضغط على زر الاشتراك الشهري في لوحة التحكم.",
+                reply_markup=reply_markup)
     if from_callback:
         await update.callback_query.message.edit_text(message_text, reply_markup=reply_markup)
     else:
@@ -124,7 +151,7 @@ async def view_history(update: Update, context: CallbackContext):
 async def handle_account_buttons(update: Update, context: CallbackContext):
     query = update.callback_query
     user_id = update.effective_user.id
-    user_data = await ensure_user_exists(user_id)
+    user_data, added_daily_points = await ensure_user_exists(user_id)
 
     if query.data == "recharge_balance":
         # عرض خيارات الدفع الثلاثة
@@ -244,10 +271,21 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
     elif query.data == "admin_reject_monthly_":
         await handle_admin_monthly_subscription(update, context)
 
+    if added_daily_points:
+        await query.answer(
+            "🎁 تم منحك سؤالاً مجانياً اليوم (10 نقاط)! جرب الخدمة الآن أو اشترك في الباقة الشهرية للاستفادة بدون حدود.",
+            show_alert=True)
+
 # طلب اسم المستخدم وعدد النقاط
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
+    user_data, added_daily_points = await ensure_user_exists(user_id)
     user_text = update.message.text.strip()
+
+    # إعلام المستخدم بالنقاط اليومية إذا أضيفت اليوم
+    if added_daily_points and not (context.user_data.get("waiting_for_receiver") or context.user_data.get("waiting_for_points")):
+        await update.message.reply_text(
+            "🎁 تم منحك سؤالاً مجانياً اليوم (10 نقاط)!\n\nاستغل الفرصة وجرب الخدمة، وللاستفادة بدون حدود اشترك في الباقة الشهرية المميزة!\n\n🌟 اضغط على زر الاشتراك الشهري في لوحة التحكم.")
 
     if context.user_data.get("waiting_for_receiver"):
         receiver_input = user_text  # النص المدخل من المستخدم
