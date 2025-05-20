@@ -150,14 +150,16 @@ async def get_ai_response(update, context, message):
     matched_acts = [a for a in all_activities if a["activite"] in matches]
     if matched_acts:
         activities_list = "\n".join([f"- {a['activite']} ({a['code']}) [مجال: {a['domain']}]" for a in matched_acts])
-        prompt = f"المستخدم سأل عن: '{message}'\nهذه قائمة الأنشطة القريبة:\n{activities_list}\nأجب للمستخدم بناءً على هذه القائمة فقط، واشرح له إذا كان النشاط متاحًا أو غير متاح."
-        firebase_context = prompt
-    else:
-        firebase_data = fetch_all_sections_from_firebase()
-        firebase_questions_text = "\n".join(
-            [f"📚 القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
-        ) if firebase_data else "❌ لا توجد بيانات متاحة في الأسئلة."
-        firebase_context = f"{firebase_questions_text}\n\n❌ لا توجد نشاطات مطابقة أو قريبة من سؤالك."
+        reply = f"🔎 الأنشطة القريبة من '{message}' المتوفرة في قائمة المقاول الذاتي:\n{activities_list}"
+        await update.message.reply_text(reply)
+        return
+
+    # إذا لم يوجد أي نشاط قريب، استخدم الذكاء الاصطناعي
+    firebase_data = fetch_all_sections_from_firebase()
+    firebase_questions_text = "\n".join(
+        [f"📚 القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
+    ) if firebase_data else "❌ لا توجد بيانات متاحة في الأسئلة."
+    firebase_context = f"{firebase_questions_text}\n\n❌ لا توجد نشاطات مطابقة أو قريبة من سؤالك."
 
     today_date = datetime.today().strftime('%Y-%m-%d')
     conversation_history = context.user_data.get("ai_conversation", [])
