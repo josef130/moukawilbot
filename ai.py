@@ -5,28 +5,10 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from media_utils import send_images_slideshow
 from specialized_prompt import specialized_prompt
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from firebase_admin import db
-from config import ANSWER_COST, DAILY_GLOBAL_POINTS_LIMIT
-from user import add_subscription_point
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
-
-def get_today_key():
-    # تعويض الفارق الزمني (الجزائر UTC+1)
-    now_algeria = datetime.utcnow() + timedelta(hours=1)
-    return now_algeria.strftime('%Y-%m-%d')
-
-def get_total_points_today():
-    today_key = get_today_key()
-    ref = db.reference(f"global_usage/{today_key}")
-    return ref.get() or 0
-
-def increment_total_points_today(amount):
-    today_key = get_today_key()
-    ref = db.reference(f"global_usage/{today_key}")
-    current = ref.get() or 0
-    ref.set(current + amount)
 
 # ✅ استخدام `context.bot_data` بدلاً من الاستيراد المباشر
 def is_user_in_consultation(context, user_id):
@@ -59,41 +41,12 @@ async def get_ai_response(update, context, message):
     import logging
     from datetime import datetime
 
-    # ✅ التحقق من الحد اليومي العام للنقاط
-    if DAILY_GLOBAL_POINTS_LIMIT is not None:
-        total_points_today = get_total_points_today()
-        if total_points_today + ANSWER_COST > DAILY_GLOBAL_POINTS_LIMIT:
-            await update.message.reply_text("❌ للأسف تم استهلاك الحد اليومي للأسئلة المجانية. يرجى المحاولة غدًا أو شحن الرصيد لطرح المزيد من الأسئلة بدون حدود.")
-            return
-
     user_id = update.effective_user.id
 
-    # --- منطق الاشتراك الشهري ---
-    user_ref = db.reference(f'bot_users/{user_id}')
-    user_data = user_ref.get() or {}
-    sub_type = user_data.get('subscription_type', 'none')
-    sub_end = user_data.get('subscription_end')
-    now = datetime.now()
-    is_monthly_active = False
-    if sub_type == 'monthly' and sub_end:
-        try:
-            end_dt = datetime.fromisoformat(sub_end)
-            if now <= end_dt:
-                is_monthly_active = True
-        except Exception as e:
-            is_monthly_active = False
-
-    if is_monthly_active:
-        # لا تخصم من الرصيد، اسمح بالسؤال مباشرة
-        await add_subscription_point(user_id, amount=10)
-    else:
-        new_balance = deduct_points(user_id, deduction_type="answer")
-        if new_balance < 0:
-            await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
-            return
-
-    # ✅ ثالثًا: تسجيل النقاط في العداد العام
-    increment_total_points_today(ANSWER_COST)
+    new_balance = deduct_points(user_id, deduction_type="answer")
+    if new_balance < 0:
+        await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
+        return
 
     if is_user_in_consultation(context, user_id):
         return
@@ -130,36 +83,35 @@ async def get_ai_response(update, context, message):
         {"role": "system", "content": f"المعلومات المتوفرة:\n\n{firebase_context}"},
     ]
 
-    for msg in conversation_history:
-        prompt_messages.append(msg)  # 🔹 يضيف السؤال السابق + الجواب السابق
+    # أضف آخر 4 أسئلة فقط كسياق للمساعدة، دون إجابات
+    for old_msg in context.user_data.get("ai_conversation", [])[:-1]:
+        prompt_messages.append({"role": "user", "content": f"سياق سابق: {old_msg}"})
 
-    # أخر 6 تبادلات
-    prompt_messages.append({"role": "user", "content": message})
+    # أضف السؤال الحالي فقط بنص واضح
+    prompt_messages.append({"role": "user", "content": f"السؤال الحالي فقط: {message}"})
 
     try:
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=prompt_messages,
-            max_tokens=500,  # 500
+            max_tokens=500,
             temperature=0.7,
-            stream=False,
-            timeout=20  # ⏱️ مهلة قصوى بالثواني
+            stream=False
         )
 
         ai_answer = response.choices[0].message.content.strip()
 
         # تأكد من أنه ليس مكررًا من الإجابة السابقة
-        #if ai_answer == context.user_data.get("last_ai_response"):
-            #return
+        if ai_answer == context.user_data.get("last_ai_response"):
+            return
 
         # احفظ السؤال والإجابة بعد الحصول على الرد
         context.user_data["last_question"] = message
         context.user_data["last_ai_response"] = ai_answer
 
-        # ✅ حفظ الحوار كسؤال + جواب (بحد أقصى 6 رسائل = 3 تبادلات)
-        conversation_history.append({"role": "user", "content": message})
-        conversation_history.append({"role": "assistant", "content": ai_answer})
-        context.user_data["ai_conversation"] = conversation_history[-6:]  # آخر 3 أسئلة وأجوبة فقط
+        # تحديث المحادثة
+        conversation_history.append(message)
+        context.user_data["ai_conversation"] = context.user_data.get("ai_conversation", [])[-4:] + [message]
 
         # عرض الروابط والوسائط إن وجدت
         related_data = [
@@ -175,7 +127,7 @@ async def get_ai_response(update, context, message):
 
     except Exception as e:
         logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
-        await update.message.reply_text("الخدمة قيد الصيانة , يرجى المحاولة بعد قليل. شكرًا لتفهمك.")
+        await update.message.reply_text("⚙️ نحن نقوم حالياً بصيانة الخدمة لتحسين الأداء. يرجى المحاولة مرة أخرى بعد قليل. شكرًا لتفهمك.")
 
 def is_activity_explicit_question(message: str) -> bool:
     """تحديد هل السؤال واضح أنه متعلق بالنشاطات"""
