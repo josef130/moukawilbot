@@ -553,16 +553,19 @@ async def handle_admin_monthly_subscription(update: Update, context: CallbackCon
 async def show_monthly_subscription(update, context):
     account = PAYMENT_ACCOUNTS.get("baridimob", "غير متوفر")
     await update.message.reply_text(
-        f"✅ عرض خاص: 1000 دج لشهر كامل + أسبوع مجاني (30 يوم + 7 أيام مجانية) \n"
-        f"💳 <b>طريقة الدفع:</b> 📲 بريدي موب\n"
-        f"💰 <b>المبلغ:</b> {MONTHLY_SUBSCRIPTION_PRICE_DZD} دج\n"
-        f"🟢 <b>الاشتراك الشهري:</b> العادي  - أسئلة بدون حدود.\n"
-        f"📅 <b>المدة:</b> 30 يوم ( + 7 أيام هدية مجانية لأول مرة)\n\n"
-        f"📌 <b>قم بالدفع إلى الحساب التالي:</b>\n"
-        f"<pre>{account}</pre>\n\n"
-        f"💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع' عند الانتهاء.</i>\n"
-        f"⏳ سيتم التحقق من الدفع و يتم معالجة العملية في غضون 30 دقيقة"
-        f"🌟 بدفعك الاشتراك الشهري، أنت تساهم في دعم الخدمة ومواصلة تقديم خدمات مبتكرة ومفيدة للجميع. شكرًا لك! 🤍"
+        f"""✅ عرض خاص: 1000 دج لشهر كامل + أسبوع مجاني (30 يوم + 7 أيام مجانية) 
+💳 <b>طريقة الدفع:</b> 📲 بريدي موب
+💰 <b>المبلغ:</b> {MONTHLY_SUBSCRIPTION_PRICE_DZD} دج
+🟢 <b>الاشتراك الشهري:</b> العادي  - أسئلة بدون حدود.
+📅 <b>المدة:</b> 30 يوم ( + 7 أيام هدية مجانية لأول مرة)
+
+📌 <b>قم بالدفع إلى الحساب التالي:</b>
+<pre>{account}</pre>
+
+💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع' عند الانتهاء.</i>
+⏳ سيتم التحقق من الدفع و يتم معالجة العملية في غضون 30 دقيقة 
+🌟 بدفعك الاشتراك الشهري، أنت تساهم في دعم الخدمة ومواصلة تقديم خدمات مبتكرة ومفيدة للجميع. شكرًا لك! 🤍 
+""",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("✅ تأكيد الدفع", callback_data="confirm_monthly_payment")],
             [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_monthly_payment")]
