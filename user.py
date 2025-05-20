@@ -560,7 +560,8 @@ async def show_monthly_subscription(update, context):
         f"📅 <b>المدة:</b> 30 يوم ( + 7 أيام هدية مجانية لأول مرة)\n\n"
         f"📌 <b>قم بالدفع إلى الحساب التالي:</b>\n"
         f"<pre>{account}</pre>\n\n"
-        f"💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع' عند الانتهاء.</i>",
+        f"💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع' عند الانتهاء.</i>\n"
+        f"سيتم التحقق من الدفع و يتم معالجة العملية في غضون 30 دقيقة",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("✅ تأكيد الدفع", callback_data="confirm_monthly_payment")],
             [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_monthly_payment")]
