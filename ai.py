@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from firebase_admin import db
 from config import ANSWER_COST, DAILY_GLOBAL_POINTS_LIMIT
 from user import add_subscription_point
+import difflib
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
 
@@ -54,6 +55,21 @@ def find_activities_by_keywords(message: str, all_activities: dict, max_results=
     # ترتيب حسب عدد الكلمات المطابقة
     sorted_results = sorted(results, key=lambda x: -x[0])
     return [r[1] for r in sorted_results[:max_results]]
+
+def extract_all_activities_dict():
+    ref = db.reference('activities')
+    all_activities = ref.get()
+    all_list = []
+    if isinstance(all_activities, dict):
+        for domain, acts in all_activities.items():
+            for act in acts.values():
+                if isinstance(act, dict) and 'activite' in act and 'code' in act:
+                    all_list.append({
+                        "domain": act.get("domain", domain),
+                        "code": act["code"],
+                        "activite": act["activite"]
+                    })
+    return all_list
 
 async def get_ai_response(update, context, message):
     import logging
@@ -107,19 +123,30 @@ async def get_ai_response(update, context, message):
         await update.message.reply_text(last_answer, parse_mode='HTML')
         return
 
-    firebase_data = fetch_all_sections_from_firebase()
-    activities_data = fetch_all_activities_flat()
-
-    firebase_questions_text = "\n".join(
-        [f"📚 القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
-    ) if firebase_data else "❌ لا توجد بيانات متاحة في الأسئلة."
-
-    firebase_activities_text = "\n".join(activities_data) if activities_data else "❌ لا توجد نشاطات متاحة."
-
-    firebase_context = (
-        f"{firebase_questions_text}\n\n"
-        f"📋 قائمة مختصرة من النشاطات للمقاول الذاتي:\n{firebase_activities_text}"
-    )
+    # ----------- البحث الذكي في الأنشطة -----------
+    all_activities = extract_all_activities_dict()
+    user_query = message.strip().lower()
+    # تطابق تام
+    exact = [a for a in all_activities if user_query == a["activite"].strip().lower()]
+    if exact:
+        act = exact[0]
+        reply = f"✅ النشاط '{act['activite']}' متوفر ضمن قائمة الأنشطة (الكود: {act['code']}, المجال: {act['domain']})"
+        await update.message.reply_text(reply)
+        return
+    # بحث تقريبي fuzzy
+    activity_names = [a["activite"] for a in all_activities]
+    matches = difflib.get_close_matches(message, activity_names, n=5, cutoff=0.5)
+    matched_acts = [a for a in all_activities if a["activite"] in matches]
+    if matched_acts:
+        activities_list = "\n".join([f"- {a['activite']} ({a['code']}) [مجال: {a['domain']}]" for a in matched_acts])
+        prompt = f"المستخدم سأل عن: '{message}'\nهذه قائمة الأنشطة القريبة:\n{activities_list}\nأجب للمستخدم بناءً على هذه القائمة فقط، واشرح له إذا كان النشاط متاحًا أو غير متاح."
+        firebase_context = prompt
+    else:
+        firebase_data = fetch_all_sections_from_firebase()
+        firebase_questions_text = "\n".join(
+            [f"📚 القسم: {data['category']}\nالسؤال: {data['question']}\nالإجابة: {data['answer']}" for data in firebase_data]
+        ) if firebase_data else "❌ لا توجد بيانات متاحة في الأسئلة."
+        firebase_context = f"{firebase_questions_text}\n\n❌ لا توجد نشاطات مطابقة أو قريبة من سؤالك."
 
     today_date = datetime.today().strftime('%Y-%m-%d')
     conversation_history = context.user_data.get("ai_conversation", [])
@@ -148,10 +175,6 @@ async def get_ai_response(update, context, message):
 
         ai_answer = response.choices[0].message.content.strip()
 
-        # تأكد من أنه ليس مكررًا من الإجابة السابقة
-        #if ai_answer == context.user_data.get("last_ai_response"):
-            #return
-
         # احفظ السؤال والإجابة بعد الحصول على الرد
         context.user_data["last_question"] = message
         context.user_data["last_ai_response"] = ai_answer
@@ -162,6 +185,7 @@ async def get_ai_response(update, context, message):
         context.user_data["ai_conversation"] = conversation_history[-6:]  # آخر 3 أسئلة وأجوبة فقط
 
         # عرض الروابط والوسائط إن وجدت
+        firebase_data = fetch_all_sections_from_firebase()
         related_data = [
             data for data in firebase_data
             if message.lower() in data['question'].lower() or message.lower() in data['answer'].lower()
