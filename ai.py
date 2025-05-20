@@ -62,13 +62,24 @@ def extract_all_activities_dict():
     all_list = []
     if isinstance(all_activities, dict):
         for domain, acts in all_activities.items():
-            for act in acts.values():
-                if isinstance(act, dict) and 'activite' in act and 'code' in act:
-                    all_list.append({
-                        "domain": act.get("domain", domain),
-                        "code": act["code"],
-                        "activite": act["activite"]
-                    })
+            # إذا كان acts dict
+            if isinstance(acts, dict):
+                for act in acts.values():
+                    if isinstance(act, dict) and 'activite' in act and 'code' in act:
+                        all_list.append({
+                            "domain": act.get("domain", domain),
+                            "code": act["code"],
+                            "activite": act["activite"]
+                        })
+            # إذا كان acts قائمة
+            elif isinstance(acts, list):
+                for act in acts:
+                    if isinstance(act, dict) and 'activite' in act and 'code' in act:
+                        all_list.append({
+                            "domain": act.get("domain", domain),
+                            "code": act["code"],
+                            "activite": act["activite"]
+                        })
     return all_list
 
 async def get_ai_response(update, context, message):
