@@ -92,19 +92,26 @@ def search_questions(user_query, all_questions, n=1):
                 return q['answer']
     return None
 
+def extract_main_keyword(user_query):
+    # قائمة كلمات شائعة عربية وفرنسية وإنجليزية
+    stopwords = set([
+        "هل", "هناك", "من", "قريبة", "نشاطات", "نشاط", "قريب", "في", "على", "عن", "ما", "هو", "هي",
+        "est", "il", "y", "a", "des", "de", "the", "is", "are", "any", "activities", "activity", "near", "related", "close", "exist", "available"
+    ])
+    words = [w for w in user_query.strip().lower().split() if w not in stopwords]
+    return words[-1] if words else user_query.strip().lower()
+
 def search_activities(user_query, all_activities, n=5):
+    main_kw = extract_main_keyword(user_query)
     results = []
-    uq = user_query.strip().lower()
-    words = uq.split()
-    # بحث جزئي لكل كلمة
     for a in all_activities:
         text = a['activite'].lower() + ' ' + a['domain'].lower()
-        if any(word in text for word in words):
+        if main_kw in text:
             results.append(a)
     if not results:
-        # fallback fuzzy
+        from difflib import get_close_matches
         activity_names = [a['activite'] for a in all_activities]
-        matches = get_close_matches(user_query, activity_names, n=n, cutoff=0.5)
+        matches = get_close_matches(main_kw, activity_names, n=n, cutoff=0.5)
         results = [a for a in all_activities if a['activite'] in matches]
     return results[:n]
 
