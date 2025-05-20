@@ -35,7 +35,8 @@ async def ensure_user_exists(user_id):
         # منطق النقاط اليومية
         balance = user_data.get('balance', DEFAULT_BALANCE)
         last_daily = user_data.get('last_daily_points_date')
-        if balance == 0 and last_daily != today_str:
+        subscription_type = user_data.get('subscription_type', 'none')
+        if balance == 0 and last_daily != today_str and subscription_type != 'monthly':
             user_data['balance'] = 10
             user_data['last_daily_points_date'] = today_str
             user_ref.update({'balance': 10, 'last_daily_points_date': today_str})
