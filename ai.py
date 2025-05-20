@@ -8,6 +8,7 @@ import logging
 from datetime import datetime, timedelta
 from firebase_admin import db
 from config import ANSWER_COST, DAILY_GLOBAL_POINTS_LIMIT
+from user import add_subscription_point
 
 client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
 
@@ -66,11 +67,31 @@ async def get_ai_response(update, context, message):
             return
 
     user_id = update.effective_user.id
-    new_balance = deduct_points(user_id, deduction_type="answer")
-    if new_balance < 0:
-        await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
-        return
-    
+
+    # --- منطق الاشتراك الشهري ---
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get() or {}
+    sub_type = user_data.get('subscription_type', 'none')
+    sub_end = user_data.get('subscription_end')
+    now = datetime.now()
+    is_monthly_active = False
+    if sub_type == 'monthly' and sub_end:
+        try:
+            end_dt = datetime.fromisoformat(sub_end)
+            if now <= end_dt:
+                is_monthly_active = True
+        except Exception as e:
+            is_monthly_active = False
+
+    if is_monthly_active:
+        # لا تخصم من الرصيد، اسمح بالسؤال مباشرة
+        await add_subscription_point(user_id, amount=10)
+    else:
+        new_balance = deduct_points(user_id, deduction_type="answer")
+        if new_balance < 0:
+            await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
+            return
+
     # ✅ ثالثًا: تسجيل النقاط في العداد العام
     increment_total_points_today(ANSWER_COST)
 

@@ -108,3 +108,13 @@ domain_name_translation = {
 total_answers = 0
 open_ai_answers_count = 0
 section_usage = {key: 0 for key in category_mapping.keys()}
+
+# إعدادات الاشتراك الشهري
+MONTHLY_SUBSCRIPTION_POINTS = 300  # الحد الأقصى للنقاط شهريًا
+MONTHLY_SUBSCRIPTION_PRICE_DZD = 1000  # السعر بالدينار الجزائري
+MONTHLY_SUBSCRIPTION_DURATION_DAYS = 37  # مدة الاشتراك بالأيام (شهر + أسبوع مجاني)
+
+# إعدادات اشتراك Pro (للمستقبل)
+PRO_SUBSCRIPTION_POINTS = 1000
+PRO_SUBSCRIPTION_PRICE_DZD = 3500
+PRO_SUBSCRIPTION_DURATION_DAYS = 30

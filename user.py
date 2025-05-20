@@ -4,7 +4,7 @@ from telegram.error import BadRequest, Forbidden
 from firebase_admin import db
 import datetime  # لاستعمال الوقت والتاريخ الحالي
 from payment_manual import add_payment_handlers
-from config import DEFAULT_BALANCE, ADMIN_ID, PAYMENT_TIMEOUT_HOURS,ANSWER_COST
+from config import DEFAULT_BALANCE, ADMIN_ID, PAYMENT_TIMEOUT_HOURS,ANSWER_COST, MONTHLY_SUBSCRIPTION_POINTS, MONTHLY_SUBSCRIPTION_DURATION_DAYS, MONTHLY_SUBSCRIPTION_PRICE_DZD, PAYMENT_ACCOUNTS
 from payment_manual import add_payment_handlers  # استيراد وظائف الدفع اليدوي
 import time
 
@@ -32,17 +32,38 @@ async def ensure_user_exists(user_id):
 async def get_balance(update: Update, context: CallbackContext):
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
-    
-    balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
-    await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة")
+    balance = user_data.get('balance', DEFAULT_BALANCE)
+    # تحقق من الاشتراك الشهري
+    sub_validity = ''
+    if user_data.get('subscription_type') == 'monthly':
+        sub_end = user_data.get('subscription_end')
+        try:
+            sub_end_dt = datetime.datetime.fromisoformat(sub_end)
+            sub_end_str = sub_end_dt.strftime('%d/%m/%Y %H:%M')
+        except Exception:
+            sub_end_str = sub_end or '---'
+        sub_validity = f"\nصلاحية الاشتراك الشهري: {sub_end_str}"
+    await update.message.reply_text(f"رصيدك الحالي: {balance} نقطة{sub_validity}")
 
 # لوحة الحساب الشخصي
 async def show_account_dashboard(update: Update, context: CallbackContext, from_callback=False):
     user_id = update.effective_user.id
     user_data = await ensure_user_exists(user_id)
-    balance = user_data.get('balance', DEFAULT_BALANCE)  # استخدام القيمة الافتراضية إذا لم يكن balance موجودًا
-
+    balance = user_data.get('balance', DEFAULT_BALANCE)
+    sub_type, sub_points_used = await ensure_user_subscription(user_id)
+    sub_status = ''
+    sub_validity = ''
+    if sub_type == 'monthly':
+        sub_status = f"\n🟢 لديك اشتراك شهري: بدون حدود حتى نهاية الاشتراك."
+        sub_end = user_data.get('subscription_end')
+        try:
+            sub_end_dt = datetime.datetime.fromisoformat(sub_end)
+            sub_end_str = sub_end_dt.strftime('%d/%m/%Y %H:%M')
+        except Exception:
+            sub_end_str = sub_end or '---'
+        sub_validity = f"\nصلاحية الاشتراك الشهري: {sub_end_str}"
     keyboard = [
+        [InlineKeyboardButton("🌟 الاشتراك الشهري", callback_data="monthly_subscription")],
         [InlineKeyboardButton("💳 شحن الرصيد", callback_data="recharge_balance")],
         [InlineKeyboardButton("📜 سجل العمليات", callback_data="view_history")],
         [InlineKeyboardButton("💰 الرصيد الحالي", callback_data="current_balance")],
@@ -50,9 +71,7 @@ async def show_account_dashboard(update: Update, context: CallbackContext, from_
         [InlineKeyboardButton("❌ خروج", callback_data="exit")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-
-    message_text = f"رصيدك الحالي: {balance} نقطة\n\nاختر أحد الخيارات:"
-    
+    message_text = f"رصيدك الحالي: {balance} نقطة{sub_validity}{sub_status}\n\nاختر أحد الخيارات:"
     if from_callback:
         await update.callback_query.message.edit_text(message_text, reply_markup=reply_markup)
     else:
@@ -155,6 +174,71 @@ async def handle_account_buttons(update: Update, context: CallbackContext):
     elif query.data == "request_consultation":
         await request_consultation(update, context)    
 
+    elif query.data == "monthly_subscription":
+        account = PAYMENT_ACCOUNTS.get("baridimob", "غير متوفر")
+        await query.edit_message_text(
+            f"✅ عرض خاص: 1000 دج لشهر كامل + أسبوع مجاني (30 يوم + 7 أيام مجانية) \n" 
+            f"💳 <b>طريقة الدفع:</b> 📲 بريدي موب\n"
+            f"💰 <b>المبلغ:</b> {MONTHLY_SUBSCRIPTION_PRICE_DZD} دج\n"
+            f"🟢 <b>الاشتراك الشهري:</b> العادي  - بدون حدود.\n"
+            f"📅 <b>المدة:</b> 30 يوم ( + 7 أيام هدية مجانية لأول مرة)\n\n"
+            f"📌 <b>قم بالدفع إلى الحساب التالي:</b>\n"
+            f"<pre>{account}</pre>\n\n"
+            f"💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع' عند الانتهاء.</i>",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("✅ تأكيد الدفع", callback_data="confirm_monthly_payment")],
+                [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_monthly_payment")]
+            ]),
+            parse_mode="HTML"
+        )
+        return
+
+    elif query.data == "confirm_monthly_payment":
+        now = datetime.datetime.now().isoformat()
+        user = update.effective_user
+        user_id = user.id
+        username = user.username or "بدون معرف"
+        full_name = user.full_name or "بدون اسم"
+        db.reference(f'monthly_subscriptions/{user_id}').set({
+            'status': 'pending',
+            'request_time': now
+        })
+        admin_message = (
+            f"🔔 إشعار تأكيد استلام الدفع:\n"
+            f"👤 المستخدم: {full_name}\n"
+            f"📜 المعرف: @{username}\n"
+            f"🆔 ID: {user_id}\n"
+            f"💳 طريقة الدفع: 📲 بريدي موب\n"
+            f"💰 المبلغ: {MONTHLY_SUBSCRIPTION_PRICE_DZD} دج\n"
+            f"🟢  الاشتراك الشهري: العادي  - بدون حدود\n"
+            f"📅 المدة: 30 يوم ( + 7 أيام هدية مجانية لأول مرة)\n"
+            f"❗️ يرجى التأكيد أو الرفض"
+        )
+        keyboard = [[
+            InlineKeyboardButton("✅ تأكيد", callback_data=f"admin_confirm_monthly_{user_id}"),
+            InlineKeyboardButton("❌ رفض", callback_data=f"admin_reject_monthly_{user_id}")
+        ]]
+        await context.bot.send_message(chat_id=ADMIN_ID, text=admin_message, reply_markup=InlineKeyboardMarkup(keyboard))
+        await query.edit_message_text(
+            "⏳ تم إرسال طلب التأكيد إلى الإدارة، سيتم إشعارك عند الموافقة.",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("🔙 رجوع", callback_data="back_to_dashboard")]
+            ])
+        )
+        return
+
+    elif query.data == "cancel_monthly_payment":
+        user_id = update.effective_user.id
+        db.reference(f'monthly_subscriptions/{user_id}').update({"status": "canceled"})
+        await query.edit_message_text("❌ تم إلغاء طلب الاشتراك الشهري.")
+        return
+
+    elif query.data == "admin_confirm_monthly_":
+        await handle_admin_monthly_subscription(update, context)
+
+    elif query.data == "admin_reject_monthly_":
+        await handle_admin_monthly_subscription(update, context)
+
 # طلب اسم المستخدم وعدد النقاط
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -239,14 +323,19 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     receiver_username = context.user_data.get("receiver_username")
     points_to_transfer = context.user_data.get("points_to_transfer")
 
-    # التحقق من أن المرسل لا يقوم بتحويل النقاط إلى نفسه
-    if sender_username in [None, "unknown"]:  # إذا لم يكن للمستخدم اسم مستخدم أو كان "unknown"
-        sender_username = str(user_id)  # نستخدم الـ ID بدلاً من اسم المستخدم في هذه الحالة
+    if not receiver_id:
+        # 🔹 البحث عن المستخدم باستخدام اسم المستخدم إذا لم يتم إدخال ID
+        all_users = db.reference('bot_users').get()
+        for uid, user_data in all_users.items():
+            if 'username' in user_data and user_data['username'].lower() == receiver_username:
+                receiver_id = uid
+                break
 
-    if receiver_username in [None, "unknown"]:  # إذا لم يكن للمستقبل اسم مستخدم أو كان "unknown"
-        receiver_username = str(receiver_id)  # نستخدم الـ ID بدلاً من اسم المستخدم في هذه الحالة
+    if not receiver_id:
+        await query.edit_message_text("❌ المستخدم الذي تحاول التحويل له غير موجود أو ليس لديه اسم مستخدم.")
+        return
 
-    if sender_username.lower() == receiver_username.lower():  # مقارنة بالـ username أو الـ ID
+    if sender_username and sender_username.lower() == receiver_username:
         await query.edit_message_text("❌ لا يمكنك تحويل النقاط إلى نفسك.")
         return
 
@@ -285,13 +374,17 @@ async def confirm_transfer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         })
 
         # 🔹 إعلام المرسل بنجاح العملية
-        receiver_display = f"@{receiver_username}" if receiver_username != "unknown" else f"{receiver_id}"
+        if receiver_username == "unknown" or receiver_username is None:
+            receiver_display = f"{receiver_id}"  # إذا لم يكن للمستقبل يوزرنايم، نعرض الأيدي
+        else:
+            receiver_display = f"@{receiver_username}"
 
         await query.edit_message_text(f"✅ تم إرسال {points_to_transfer} نقطة إلى {receiver_display} بنجاح!")
 
         # 🔹 محاولة إرسال رسالة إلى المستقبل
         try:
-            sender_display = f"@{sender_username}" if sender_username != "unknown" else f"<a href='tg://user?id={user_id}'>حساب المرسل</a>"
+            # إذا كان المرسل له اسم مستخدم
+            sender_display = f"@{sender_username}" if sender_username else f"<a href='tg://user?id={user_id}'>حساب المرسل</a>"
             await context.bot.send_message(
                 chat_id=receiver_id, 
                 text=f"🎉 لقد استلمت {points_to_transfer} نقطة من {sender_display}.",
@@ -351,16 +444,126 @@ async def start_scheduler():
         await check_pending_payments()
         await asyncio.sleep(3600)  # التحقق كل ساعة
 
+async def ensure_user_subscription(user_id):
+    """
+    يتأكد من وجود حقول الاشتراك الشهري في بيانات المستخدم ويحدثها إذا انتهت الفترة
+    """
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get() or {}
+    now = datetime.datetime.now()
+    sub_type = user_data.get('subscription_type', 'none')
+    sub_start = user_data.get('subscription_start')
+    sub_end = user_data.get('subscription_end')
+    sub_points_used = user_data.get('subscription_points_used', 0)
+
+    # تحقق من انتهاء الاشتراك
+    if sub_type != 'none' and sub_end:
+        end_dt = datetime.datetime.fromisoformat(sub_end)
+        if now > end_dt:
+            # انتهى الاشتراك: أعد ضبط الحقول
+            user_ref.update({
+                'subscription_type': 'none',
+                'subscription_start': None,
+                'subscription_end': None,
+                'subscription_points_used': 0
+            })
+            sub_type = 'none'
+            sub_points_used = 0
+    return sub_type, sub_points_used
+
+async def start_monthly_subscription(user_id):
+    """
+    تفعيل أو تمديد الاشتراك الشهري للمستخدم
+    """
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get() or {}
+    now = datetime.datetime.now()
+    sub_type = user_data.get('subscription_type', 'none')
+    sub_end = user_data.get('subscription_end')
+    # إذا كان الاشتراك الشهري نشطًا، أضف 30 يومًا إلى النهاية
+    if sub_type == 'monthly' and sub_end:
+        try:
+            end_dt = datetime.datetime.fromisoformat(sub_end)
+            if now <= end_dt:
+                new_end = end_dt + datetime.timedelta(days=30)
+                user_ref.update({'subscription_end': new_end.isoformat()})
+                return
+        except Exception:
+            pass
+    # إذا كان الاشتراك منتهيًا أو غير موجود، ابدأ اشتراكًا جديدًا لمدة 37 يومًا
+    end = now + datetime.timedelta(days=MONTHLY_SUBSCRIPTION_DURATION_DAYS)
+    user_ref.update({
+        'subscription_type': 'monthly',
+        'subscription_start': now.isoformat(),
+        'subscription_end': end.isoformat(),
+        'subscription_points_used': 0
+    })
+
+async def add_subscription_point(user_id, amount=1):
+    """
+    زيادة عدد النقاط المستخدمة في الاشتراك الشهري
+    """
+    user_ref = db.reference(f'bot_users/{user_id}')
+    user_data = user_ref.get() or {}
+    used = user_data.get('subscription_points_used', 0) + amount
+    user_ref.update({'subscription_points_used': used})
 
 # إضافة الأوامر إلى البوت
 def add_user_commands(application):
+    # 🔹 أضف هاندلر تأكيد/رفض الاشتراك الشهري من الأدمن أولاً
+    application.add_handler(CallbackQueryHandler(handle_admin_monthly_subscription, pattern="^(admin_confirm_monthly_|admin_reject_monthly_).*$"))
+
     application.add_handler(CommandHandler("balance", get_balance))
     application.add_handler(CommandHandler("dashboard", show_account_dashboard))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     application.add_handler(CallbackQueryHandler(confirm_transfer, pattern="^confirm_transfer$"))
     application.add_handler(CallbackQueryHandler(cancel_transfer, pattern="^cancel_transfer$"))
-    application.add_handler(CallbackQueryHandler(handle_account_buttons, pattern="^(recharge_balance|view_history|current_balance|exit|manual_recharge|voucher_recharge|transfer_points|confirm_transfer|cancel_transfer|back_to_dashboard)$"))
+    application.add_handler(CallbackQueryHandler(handle_account_buttons, pattern="^(recharge_balance|view_history|current_balance|exit|manual_recharge|voucher_recharge|transfer_points|confirm_transfer|cancel_transfer|back_to_dashboard|monthly_subscription|confirm_monthly_payment|cancel_monthly_payment)$"))
 
     # 🔹 إضافة دعم الدفع اليدوي
     add_payment_handlers(application)
+
+# أضف طباعة debug في بداية دالة handle_admin_monthly_subscription
+async def handle_admin_monthly_subscription(update: Update, context: CallbackContext):
+    query = update.callback_query
+    data = query.data
+    if data.startswith("admin_confirm_monthly_"):
+        user_id = data.split("_")[-1]
+        await start_monthly_subscription(user_id)
+        db.reference(f'monthly_subscriptions/{user_id}').update({"status": "approved"})
+        await query.edit_message_text(f"✅ تم تفعيل الاشتراك الشهري للمستخدم ID: {user_id} بنجاح.")
+        user_ref = db.reference(f'bot_users/{user_id}')
+        sub_end_raw = user_ref.get().get('subscription_end', '---')
+        try:
+            sub_end_dt = datetime.datetime.fromisoformat(sub_end_raw)
+            sub_end_str = sub_end_dt.strftime('%d/%m/%Y %H:%M')
+        except Exception:
+            sub_end_str = sub_end_raw
+        await context.bot.send_message(
+            chat_id=user_id,
+            text=f"🎉 تم تفعيل اشتراكك الشهري بنجاح! يمكنك الآن الاستفادة من إجابات غير محدودة إلى غاية {sub_end_str}."
+        )
+    elif data.startswith("admin_reject_monthly_"):
+        user_id = data.split("_")[-1]
+        db.reference(f'monthly_subscriptions/{user_id}').update({"status": "rejected"})
+        await query.edit_message_text(f"❌ تم رفض طلب الاشتراك الشهري للمستخدم ID: {user_id}.")
+        await context.bot.send_message(chat_id=user_id, text="❌ تم رفض طلب اشتراكك الشهري. يرجى التواصل مع الإدارة.")
+
+async def show_monthly_subscription(update, context):
+    account = PAYMENT_ACCOUNTS.get("baridimob", "غير متوفر")
+    await update.message.reply_text(
+        f"✅ عرض خاص: 1000 دج لشهر كامل + أسبوع مجاني (30 يوم + 7 أيام مجانية) \n"
+        f"💳 <b>طريقة الدفع:</b> 📲 بريدي موب\n"
+        f"💰 <b>المبلغ:</b> {MONTHLY_SUBSCRIPTION_PRICE_DZD} دج\n"
+        f"🟢 <b>الاشتراك الشهري:</b> العادي  - أسئلة بدون حدود.\n"
+        f"📅 <b>المدة:</b> 30 يوم ( + 7 أيام هدية مجانية لأول مرة)\n\n"
+        f"📌 <b>قم بالدفع إلى الحساب التالي:</b>\n"
+        f"<pre>{account}</pre>\n\n"
+        f"💡 <i>انسخ الحساب أعلاه وقم بالدفع، ثم اضغط على 'تأكيد الدفع' عند الانتهاء.</i>",
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("✅ تأكيد الدفع", callback_data="confirm_monthly_payment")],
+            [InlineKeyboardButton("❌ إلغاء", callback_data="cancel_monthly_payment")]
+        ]),
+        parse_mode="HTML"
+    )

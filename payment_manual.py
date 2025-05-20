@@ -7,7 +7,7 @@ import time  # لاستعمال دالة time.time()
 import datetime
 
 EXCHANGE_RATE = {  # معدل تحويل النقاط
-    "dzd": (1000, 200),  # 1000 دج = 200 نقطة
+    "dzd": (500, 200),  # 500 دج = 200 نقطة
     "usd": (5, 200),  # 5 دولار = 200 نقطة
     "eur": (5, 200)  # 5 يورو = 200 نقطة
 }
@@ -27,9 +27,9 @@ async def select_payment_method(update: Update, context: CallbackContext):
     # 🔹 تحديد الأزرار حسب طريقة الدفع
     if method_key == "baridimob":
         keyboard = [
-            [InlineKeyboardButton("1000 دج - 200 نقطة", callback_data="select_amount_dzd_1000")],
-            [InlineKeyboardButton("2000 دج - 500 نقطة", callback_data="select_amount_dzd_2000")],
-            [InlineKeyboardButton("4000 دج - 1000 نقطة", callback_data="select_amount_dzd_4000")],
+            [InlineKeyboardButton("500 دج - 200 نقطة", callback_data="select_amount_dzd_500")],
+            [InlineKeyboardButton("1000 دج - 500 نقطة", callback_data="select_amount_dzd_1000")],
+            [InlineKeyboardButton("2000 دج - 1000 نقطة", callback_data="select_amount_dzd_2000")],
         ]
     else:
         keyboard = [
@@ -68,7 +68,7 @@ async def select_payment_amount(update: Update, context: CallbackContext):
 
     # 🔹 تعريف خريطة تحويل النقاط حسب العملة والمبلغ
     POINTS_MAP = {
-        "dzd": {1000: 200, 2000: 500, 4000: 1000},
+        "dzd": {500: 200, 1000: 500, 2000: 1000},
         "eur": {5: 200, 10: 500, 20: 1000}
     }
 
