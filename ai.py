@@ -95,15 +95,18 @@ def search_questions(user_query, all_questions, n=1):
 def search_activities(user_query, all_activities, n=5):
     results = []
     uq = user_query.strip().lower()
+    words = uq.split()
+    # بحث جزئي لكل كلمة
     for a in all_activities:
-        if uq in a['activite'].lower() or uq in a['domain'].lower():
+        text = a['activite'].lower() + ' ' + a['domain'].lower()
+        if any(word in text for word in words):
             results.append(a)
     if not results:
         # fallback fuzzy
         activity_names = [a['activite'] for a in all_activities]
         matches = get_close_matches(user_query, activity_names, n=n, cutoff=0.5)
         results = [a for a in all_activities if a['activite'] in matches]
-    return results
+    return results[:n]
 
 async def get_ai_response(update, context, message):
     import logging
