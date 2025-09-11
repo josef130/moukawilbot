@@ -92,7 +92,8 @@ domain_name_mapping = {
     "domain4": "Prestations à domicile",
     "domain5": "Services de loisirs et de récréation",
     "domain6": "Services aux entreprises",
-    "domain7": "Services culturels, de communication et d’audiovisuel"
+    "domain7": "Services culturels, de communication et d’audiovisuel",
+    "domain8": "L'activité de micro-importation"
 }
 
 domain_name_translation = {
@@ -102,7 +103,8 @@ domain_name_translation = {
     "domain4": {"ar": "الخدمات المنزلية", "fr": "Prestations à domicile"},
     "domain5": {"ar": "خدمات الترفيه والتسلية", "fr": "Services de loisirs et de récréation"},
     "domain6": {"ar": "خدمات الشركات", "fr": "Services aux entreprises"},
-    "domain7": {"ar": "الخدمات الثقافية والاتصال والسمعي البصري", "fr": "Services culturels, de communication et d’audiovisuel"}
+    "domain7": {"ar": "الخدمات الثقافية والاتصال والسمعي البصري", "fr": "Services culturels, de communication et d’audiovisuel"},
+    "domain8": {"ar": "شاط الاستيراد المصغر", "fr": "L'activité de micro-importation"}
 }
 
 total_answers = 0
