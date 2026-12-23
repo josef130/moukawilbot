@@ -11,15 +11,20 @@ from datetime import datetime, timezone, timedelta
 # تحديد المنطقة الزمنية المحلية (مثال: GMT+1 أو GMT+2)
 LOCAL_TIMEZONE = timezone(timedelta(hours=1))  # ضع هنا فرق التوقيت حسب منطقتك
 
-# Load service account key from environment variable
-# service_account_info = json.loads(os.getenv('SERVICE_ACCOUNT_KEY'))
+import json
+import logging
 
-# Initialize Firebase Admin SDK with the service account
-# cred = credentials.Certificate(service_account_info)
-cred = credentials.Certificate(SERVICE_ACCOUNT_KEY)
-firebase_admin.initialize_app(cred, {
-    'databaseURL': DATABASE_URL
-})
+if SERVICE_ACCOUNT_KEY:
+    try:
+        info = json.loads(SERVICE_ACCOUNT_KEY)
+        if info["project_id"] != "moukawil-bot-4279f":
+            raise ValueError("Unexpected Firebase project")
+        cred = credentials.Certificate(info)
+        firebase_admin.initialize_app(cred, {"databaseURL": DATABASE_URL, "httpTimeout": 10})
+    except (ValueError, KeyError, TypeError, AttributeError):
+        logging.error("Invalid SERVICE_ACCOUNT_KEY. Firebase unavailable.")
+else:
+    logging.error("Missing SERVICE_ACCOUNT_KEY. Firebase unavailable.")
 
 # عدادات الإحصائيات
 total_answers = 0

@@ -32,9 +32,17 @@ async def start_services(application):
     ]
     await application.bot.set_my_commands(commands)
 
+async def report_error(update, context):
+    logging.error("Update failed (%s)", type(context.error).__name__)
+    if update and update.effective_message:
+        await update.effective_message.reply_text(
+            "تعذر إتمام الطلب حاليًا. يرجى المحاولة لاحقًا."
+        )
+
 def main():
     application = Application.builder().token(TELEGRAM_TOKEN).build()
     
+    application.add_error_handler(report_error)
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("end", end))
     application.add_handler(CommandHandler("subscription", show_monthly_subscription))

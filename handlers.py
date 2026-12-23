@@ -28,8 +28,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['ai_session'] = True
     context.user_data['ai_conversation'] = []
 
-    await log_user(update)
     await update.message.reply_text(f"السلام عليكم {user_name}, كيف يمكنني مساعدتك اليوم؟")
+
+    try:
+        await log_user(update)
+    except Exception as exc:
+        logging.warning("Could not register Telegram user (%s)", type(exc).__name__)
 
 async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['ai_session'] = False
