@@ -7,12 +7,12 @@ from specialized_prompt import specialized_prompt
 import logging
 from datetime import datetime, timedelta
 from firebase_admin import db
-from config import ANSWER_COST, DAILY_GLOBAL_POINTS_LIMIT
+from config import ANSWER_COST, DAILY_GLOBAL_POINTS_LIMIT, DEFAULT_BALANCE
 from user import add_subscription_point
 import difflib
 from difflib import get_close_matches
 
-client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY)
+client = openai.AsyncOpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
 
 def get_today_key():
     # تعويض الفارق الزمني (الجزائر UTC+1)
@@ -130,15 +130,18 @@ async def get_ai_response(update, context, message):
         except Exception as e:
             is_monthly_active = False
 
-    if is_monthly_active:
-        await add_subscription_point(user_id, amount=10)
-    else:
-        new_balance = deduct_points(user_id, deduction_type="answer")
-        if new_balance < 0:
-            await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
-            return
+    if not is_monthly_active and user_data.get("balance", DEFAULT_BALANCE) < ANSWER_COST:
+        await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال. قم بشحن رصيدك أولًا.")
+        return
 
-    increment_total_points_today(ANSWER_COST)
+    async def charge_answer():
+        if is_monthly_active:
+            await add_subscription_point(user_id, amount=10)
+        elif deduct_points(user_id, deduction_type="answer") < 0:
+            await update.message.reply_text("❌ ليس لديك رصيد كافٍ لطرح سؤال.")
+            return False
+        increment_total_points_today(ANSWER_COST)
+        return True
 
     if is_user_in_consultation(context, user_id):
         return
@@ -148,6 +151,8 @@ async def get_ai_response(update, context, message):
     last_question = context.user_data.get("last_question")
     last_answer = context.user_data.get("last_ai_response")
     if last_question == message and last_answer:
+        if not await charge_answer():
+            return
         await update.message.reply_text(last_answer, parse_mode='HTML')
         return
 
@@ -155,6 +160,8 @@ async def get_ai_response(update, context, message):
     firebase_data = fetch_all_sections_from_firebase()
     answer_from_questions = search_questions(message, firebase_data)
     if answer_from_questions:
+        if not await charge_answer():
+            return
         await update.message.reply_text(answer_from_questions)
         return
 
@@ -164,6 +171,8 @@ async def get_ai_response(update, context, message):
     if activities_found:
         activities_list = "\n".join([f"- {a['activite']} ({a['code']}) [مجال: {a['domain']}]" for a in activities_found])
         reply = f"🔎 الأنشطة القريبة من '{message}' المتوفرة في قائمة المقاول الذاتي:\n{activities_list}"
+        if not await charge_answer():
+            return
         await update.message.reply_text(reply)
         return
 
@@ -188,6 +197,8 @@ async def get_ai_response(update, context, message):
     prompt_messages.append({"role": "user", "content": message})
 
     try:
+        if client is None:
+            raise RuntimeError("Missing OPENAI_API_KEY")
         response = await client.chat.completions.create(
             model="gpt-6-luna",
             messages=prompt_messages,
@@ -198,6 +209,8 @@ async def get_ai_response(update, context, message):
         )
 
         ai_answer = response.choices[0].message.content.strip()
+        if not ai_answer:
+            raise ValueError("Empty answer")
         context.user_data["last_question"] = message
         context.user_data["last_ai_response"] = ai_answer
         conversation_history.append({"role": "user", "content": message})
@@ -214,10 +227,12 @@ async def get_ai_response(update, context, message):
         image_urls = [data['image_url'] for data in related_data if data.get('image_url')]
         video_urls = [data['video_url'] for data in related_data if data.get('video_url')]
 
+        if not await charge_answer():
+            return
         await display_ai_answer(update, context, ai_answer, sources, image_urls, video_urls)
 
     except Exception as e:
-        logging.error(f"⚠ خطأ أثناء استدعاء OpenAI: {e}")
+        logging.error("AI answer failed (%s)", type(e).__name__)
         await update.message.reply_text("الخدمة قيد الصيانة , يرجى المحاولة بعد قليل. شكرًا لتفهمك.")
 
 def is_activity_explicit_question(message: str) -> bool:

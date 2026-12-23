@@ -5,7 +5,7 @@ CSE_ID = 'b69f2fd9ab753418a'  # استبدل بـ Custom Search Engine ID الخ
 TELEGRAM_TOKEN = '7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY'  # استبدل بـ Token الخاص بك
 # TELEGRAM_TOKEN TEST : 7267640407:AAFj9zz6DiOXFUqyiCGExNrD5aT97myv1_c
 # TELEGRAM_TOKEN LIVE : 7910114300:AAFBHQd-dtutJ98QYRp9QoD4sZ1T72WxKSY
-OPENAI_API_KEY = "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"
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 SENTRY_DSN = "https://35af3c344be822e0ab3f9e4afbf02f29@o4509173789753344.ingest.us.sentry.io/4509174214688768"
 DATABASE_URL = 'https://moukawil-bot-4279f-default-rtdb.firebaseio.com/'
 
