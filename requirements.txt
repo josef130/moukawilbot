@@ -1,7 +1,7 @@
 firebase-admin==6.1.0
 python-telegram-bot==20.5
 requests==2.31.0
-openai>=1.0.0
+openai>=1.60.0,<3
 pytz
-sentry-sdk
+sentry-sdk>=2,<4
 python-dotenv

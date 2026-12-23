@@ -189,10 +189,10 @@ async def get_ai_response(update, context, message):
 
     try:
         response = await client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             messages=prompt_messages,
-            max_tokens=300,
-            temperature=0.7,
+            max_completion_tokens=300,
+            reasoning_effort="none",
             stream=False,
             timeout=20
         )

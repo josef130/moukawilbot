@@ -6,17 +6,17 @@ from config import TELEGRAM_TOKEN
 import asyncio
 from notification import start_scheduler
 from user import start_scheduler
+import logging
 import sentry_sdk
 from config import SENTRY_DSN
 
 notification_task = None
 
-sentry_sdk.init(
-    dsn=SENTRY_DSN,
-    # Add data like request headers and IP for users,
-    # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
-    send_default_pii=True,
-)
+if SENTRY_DSN:
+    try:
+        sentry_sdk.init(dsn=SENTRY_DSN)
+    except Exception as exc:
+        logging.warning("Sentry initialization failed (%s). Monitoring disabled.", type(exc).__name__)
 
 async def start_services(application):
     global notification_task
@@ -41,7 +41,7 @@ def main():
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("stats", stats))
 
-    application.add_handler(CallbackQueryHandler(handle_admin_response, pattern="^(approve|reject)_\d+$"))
+    application.add_handler(CallbackQueryHandler(handle_admin_response, pattern=r"^(approve|reject)_\d+$"))
     application.add_handler(CallbackQueryHandler(request_consultation, pattern="^request_consultation$"))
     application.add_handler(CallbackQueryHandler(end_consultation, pattern="^end_consultation$"))
 
